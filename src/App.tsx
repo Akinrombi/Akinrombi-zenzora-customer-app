@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { supabase, configReady } from './lib/supabase';
 import { ArrowRight, Bike, CarFront, Check, ChevronDown, Clock3, Compass, Gift, Home, LogOut, MapPin, Menu, Minus, Package, Plus, Search, ShoppingBag, ShoppingCart, UserRound, Utensils, Wallet, X } from 'lucide-react';
 
-type Vendor={id:string;store_name:string;address:string;is_open:boolean;accepting_orders:boolean;phone?:string|null;service_region?:string|null};
+type Vendor={id:string;store_name:string;address:string;is_open:boolean;accepting_orders:boolean;phone?:string|null;service_region?:string|null;store_logo_url?:string|null};
 type MenuItem={id:string;vendor_id:string;name:string;category:string;price:number;in_stock:boolean;description?:string|null;image_url?:string|null};
 type CartLine={item:MenuItem;qty:number};
 type CustomerProfile={full_name:string;email:string;phone:string};
@@ -49,4 +49,4 @@ export default function App(){
  </main></div><nav className="bottom-nav">{([['home',Home,'Home'],['food',Utensils,'Shop'],['rides',CarFront,'Rides'],['orders',Clock3,'Activity'],['profile',UserRound,'Profile']] as const).map(([id,Icon,label])=><button key={id} className={tab===id?'selected':''} onClick={()=>setTab(id)}><Icon size={20}/><span>{label}</span></button>)}</nav></div>;
 }
 
-function VendorCard({vendor,onClick}:{vendor:Vendor;onClick:()=>void}){const open=vendor.is_open&&vendor.accepting_orders;return <button className="vendor-card" onClick={onClick}><div className="vendor-art"><span>{vendor.store_name.slice(0,1).toUpperCase()}</span><Utensils size={26}/></div><div className="vendor-meta"><b>{vendor.store_name}</b><small><MapPin size={13}/>{vendor.address}</small><span className={open?'open-label':'closed-label'}>{open?'Accepting orders':'Currently unavailable'}</span></div><ArrowRight className="vendor-arrow" size={18}/></button>}
+function VendorCard({vendor,onClick}:{vendor:Vendor;onClick:()=>void}){const open=vendor.is_open&&vendor.accepting_orders;return <button className="vendor-card" onClick={onClick}><div className="vendor-art">{vendor.store_logo_url?<img src={vendor.store_logo_url} alt={vendor.store_name+" logo"} loading="lazy"/>:<><span>{vendor.store_name.slice(0,1).toUpperCase()}</span><Utensils size={26}/></>}</div><div className="vendor-meta"><b>{vendor.store_name}</b><small><MapPin size={13}/>{vendor.address}</small><span className={open?'open-label':'closed-label'}>{open?'Accepting orders':'Currently unavailable'}</span></div><ArrowRight className="vendor-arrow" size={18}/></button>}
