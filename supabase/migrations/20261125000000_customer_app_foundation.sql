@@ -61,3 +61,6 @@ using (customer_user_id = (select auth.uid()));
 create policy "Customers cancel their own searching rides" on public.ride_requests for update to authenticated
 using (customer_user_id = (select auth.uid()) and status = 'SEARCHING')
 with check (customer_user_id = (select auth.uid()) and status = 'CANCELLED');
+
+create index if not exists idx_orders_customer_created on public.orders (customer_id, created_at desc) where customer_id is not null;
+create index if not exists idx_ride_requests_customer_created on public.ride_requests (customer_user_id, created_at desc) where customer_user_id is not null;
