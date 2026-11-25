@@ -50,8 +50,8 @@ for each row execute function private.sync_customer_vendor_directory();
 -- Do not add a second overlapping policy.
 
 alter table public.orders add column if not exists customer_payment_method text;
-create policy "Customers create their own app orders" on public.orders for insert to authenticated
-with check (customer_id = (select auth.uid()) and status = 'new'::public.order_status_enum and source = 'customer_app');
+-- Customers must use the price-validating RPC below; direct client inserts are not allowed.
+drop policy if exists "Customers create their own app orders" on public.orders;
 create policy "Customers read their own app orders" on public.orders for select to authenticated
 using (customer_id = (select auth.uid()));
 
@@ -64,3 +64,31 @@ with check (customer_user_id = (select auth.uid()) and status = 'CANCELLED');
 
 create index if not exists idx_orders_customer_created on public.orders (customer_id, created_at desc) where customer_id is not null;
 create index if not exists idx_ride_requests_customer_created on public.ride_requests (customer_user_id, created_at desc) where customer_user_id is not null;
+
+-- Server-side order creation recalculates prices from the current menu and checks vendor availability.
+create or replace function public.create_customer_order(
+ p_vendor_id uuid, p_items jsonb, p_delivery_address text, p_customer_name text,
+ p_customer_phone text, p_notes text default null, p_payment_method text default 'pay_on_delivery'
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare v_order_id uuid; v_items jsonb; v_total numeric(12,2); v_count integer;
+begin
+ if auth.uid() is null then raise exception 'Sign in is required to place an order'; end if;
+ if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Add at least one item to your basket'; end if;
+ if coalesce(trim(p_delivery_address),'') = '' or coalesce(trim(p_customer_name),'') = '' or coalesce(trim(p_customer_phone),'') = '' then raise exception 'Customer name, phone and delivery address are required'; end if;
+ if p_payment_method <> 'pay_on_delivery' then raise exception 'Unsupported payment method'; end if;
+ if not exists (select 1 from public.customer_vendors v where v.id = p_vendor_id and v.is_open is true and v.accepting_orders is true) then raise exception 'This vendor is not accepting orders right now'; end if;
+ select jsonb_agg(jsonb_build_object('menu_item_id',mi.id,'name',mi.name,'quantity',x.qty,'price',mi.price)),sum(mi.price*x.qty),count(*)
+ into v_items,v_total,v_count
+ from jsonb_array_elements(p_items) as e(value)
+ cross join lateral (select (e.value->>'menu_item_id')::uuid as item_id,(e.value->>'quantity')::integer as qty) as x
+ join public.menu_items mi on mi.id=x.item_id and mi.vendor_id=p_vendor_id and mi.in_stock is true
+ where x.qty between 1 and 30;
+ if v_count is null or v_count <> jsonb_array_length(p_items) then raise exception 'One or more items are unavailable or invalid'; end if;
+ insert into public.orders(order_number,vendor_id,customer_id,customer_name,customer_phone,delivery_address,items,total,delivery_fee,status,source,notes,payment_status,customer_payment_method)
+ values('ZEN-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,10)),p_vendor_id,auth.uid(),trim(p_customer_name),trim(p_customer_phone),trim(p_delivery_address),v_items,v_total,0,'new','customer_app',nullif(trim(coalesce(p_notes,'')),''),'unpaid',p_payment_method)
+ returning id into v_order_id;
+ return v_order_id;
+end; $$;
+revoke all on function public.create_customer_order(uuid,jsonb,text,text,text,text,text) from public,anon;
+grant execute on function public.create_customer_order(uuid,jsonb,text,text,text,text,text) to authenticated;
