@@ -92,3 +92,13 @@ begin
 end; $$;
 revoke all on function public.create_customer_order(uuid,jsonb,text,text,text,text,text) from public,anon;
 grant execute on function public.create_customer_order(uuid,jsonb,text,text,text,text,text) to authenticated;
+
+-- Scope signed-in ride requests to their own customer account while preserving
+-- the anonymous integration path for the existing WhatsApp flow.
+drop policy if exists "Customers can create ride requests" on public.ride_requests;
+create policy "Anonymous integration can create ride requests" on public.ride_requests
+for insert to anon
+with check (status = 'SEARCHING' and driver_user_id is null and customer_user_id is null);
+create policy "Signed-in customers create own ride requests" on public.ride_requests
+for insert to authenticated
+with check (customer_user_id = (select auth.uid()) and status = 'SEARCHING' and driver_user_id is null);
