@@ -21,14 +21,8 @@ BEGIN
       NEW.wa_pending := true;
     END IF;
   ELSE
-    -- Link WhatsApp-origin orders to a signed-in customer account when the
-    -- customer has saved the same normalized phone number in their profile.
-    IF NEW.customer_id IS NULL AND NULLIF(trim(COALESCE(NEW.customer_phone,'')), '') IS NOT NULL THEN
-      SELECT cp.id INTO NEW.customer_id
-      FROM public.customer_profiles cp
-      WHERE regexp_replace(COALESCE(cp.phone,''), '[^0-9]', '', 'g') = regexp_replace(NEW.customer_phone, '[^0-9]', '', 'g')
-      LIMIT 1;
-    END IF;
+    -- Keep contact and WhatsApp dispatch behavior independent from account ownership.
+    -- Orders without a customer_id remain unlinked unless a trusted order flow supplies one.
     IF NEW.status::text <> 'awaiting_payment'
        AND NULLIF(trim(COALESCE(NEW.customer_phone,'')), '') IS NOT NULL THEN
       NEW.wa_pending := true;
