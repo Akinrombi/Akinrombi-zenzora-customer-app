@@ -34,16 +34,14 @@ export default function CustomerExtras({userId,vendors,menu,walletBalance=0}:Pro
     supabase.from('order_cancellation_policies').select('id,title,stage,policy_text').eq('active',true).order('sort_order')
   ]);
   if(f.data)setFavorites(f.data);if(a.data)setAddresses(a.data);if(d.data)setDeals(d.data);if(c.data)setConversations(c.data);if(p.data)setPreferences(p.data);if(l.data)setLoyalty(l.data);if(cp.data)setCancelPolicies(cp.data);if(r.data?.referral_code)setReferralCode(r.data.referral_code);
-  if(arguments.length===0){} 
-  if(arguments.length>=0){ }
   const scheduledResult=await supabase.from('customer_scheduled_orders').select('*').eq('customer_id',userId).order('created_at',{ascending:false}).limit(20);if(scheduledResult.data)setScheduledOrders(scheduledResult.data);
   const groupsResult=await supabase.from('customer_group_orders').select('*').order('created_at',{ascending:false}).limit(30);if(groupsResult.data)setGroupOrders(groupsResult.data);
-  if(arguments.length>=0){} 
   const plusResult=await supabase.from('zenzora_plus_settings').select('monthly_price,benefits,active').eq('id',true).maybeSingle();if(plusResult.data)setPlusSettings(plusResult.data);
   const membershipResult=await supabase.from('customer_plus_subscriptions').select('*').eq('user_id',userId).gt('ends_at',new Date().toISOString()).order('ends_at',{ascending:false}).limit(1).maybeSingle();if(membershipResult.data)setPlusMembership(membershipResult.data);
   if(!r.data?.referral_code){const code='ZEN'+userId.replaceAll('-','').slice(0,7).toUpperCase();const {data,error}=await supabase.from('customer_referrals').insert({referrer_id:userId,referral_code:code}).select('referral_code').single();if(!error&&data)setReferralCode(data.referral_code);}
  }
- useEffect(()=>{void load();},[userId]);\n useEffect(()=>{setWalletAvailable(walletBalance);},[walletBalance]);
+ useEffect(()=>{void load();},[userId]);
+ useEffect(()=>{setWalletAvailable(walletBalance);},[walletBalance]);
  useEffect(()=>{const db=supabase;if(!db||!activeConversation)return;db.from('customer_support_messages').select('*').eq('conversation_id',activeConversation).order('created_at').then(({data})=>setMessages(data||[]));const channel=db.channel('support-'+activeConversation).on('postgres_changes',{event:'INSERT',schema:'public',table:'customer_support_messages',filter:'conversation_id=eq.'+activeConversation},payload=>setMessages(old=>old.some(m=>m.id===payload.new.id)?old:[...old,payload.new])).subscribe();return()=>{void db.removeChannel(channel);};},[activeConversation]);
  const favoriteVendors=useMemo(()=>favorites.filter(f=>f.entity_type==='vendor').map(f=>vendors.find(v=>v.id===f.entity_id)).filter((v):v is Vendor=>Boolean(v)),[favorites,vendors]);
  const favoriteItems=useMemo(()=>favorites.filter(f=>f.entity_type==='menu_item').map(f=>menu.find(m=>m.id===f.entity_id)).filter((m):m is MenuItem=>Boolean(m)),[favorites,menu]);
