@@ -101,6 +101,35 @@ function DeliveryMapPicker({vendor,onSelect}:{vendor:Vendor|null;onSelect:(lat:n
  return <section className="delivery-map-section"><div className="delivery-map-heading"><b><MapPin size={17}/> Choose delivery location</b><button type="button" className="gps-btn" onClick={locate} disabled={gpsBusy}>{gpsBusy?'Finding GPS…':'Use my current location'}</button></div><p>Move the pin or tap the map to set your exact delivery point.</p><div ref={mapRef} className="delivery-map" role="application" aria-label="Interactive delivery location map"/>{mapError&&<small className="map-error">{mapError}</small>}<small className="map-hint">Map data © OpenStreetMap. Your route distance is calculated from the store to this pin.</small></section>;
 }
 
-function LiveRiderTracking({order,rider}:{order:any;rider?:RiderLocation}){const lat=Number(rider?.lat),lng=Number(rider?.lng);const hasLocation=Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&(lat!==0||lng!==0);const mapUrl=hasLocation?`https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.012}%2C${lat-0.008}%2C${lng+0.012}%2C${lat+0.008}&layer=mapnik&marker=${lat}%2C${lng}`:null;return <div style={{gridColumn:'1 / -1',width:'100%',flexBasis:'100%',boxSizing:'border-box',marginTop:12,padding:12,border:'1px solid #dce7df',borderRadius:14,background:'var(--card-bg,#f7faf8)'}}><div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}><MapPin size={17}/><b>Live rider tracking</b><span style={{marginLeft:'auto',fontSize:12,color:'#16834a'}}>{hasLocation?'GPS location available':'Waiting for rider GPS'}</span></div>{hasLocation&&mapUrl?<><iframe title={'Live rider location for order '+order.order_number} src={mapUrl} loading="lazy" referrerPolicy="no-referrer" style={{width:'100%',height:230,border:0,borderRadius:10}}/><div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,marginTop:8}}><span>{rider?.vehicle_type||'Delivery rider'}{rider?.vehicle_number?' · '+rider.vehicle_number:''}</span><span>Updated {rider?.location_updated_at?new Date(rider.location_updated_at).toLocaleTimeString():'just now'}</span></div><a href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`} target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:8,fontSize:13}}>Open larger map ↗</a></>:<p style={{fontSize:13,margin:0,color:'var(--muted,#65756b)'}}>{rider?'The rider has not shared a valid GPS fix yet. Keep this order open; the map will appear when the next location update arrives.':'Your rider has been assigned. The live map will appear when their GPS is available.'}</p>}</div>}
+function LiveRiderTracking({order,rider}:{order:any;rider?:RiderLocation}){
+ const lat=Number(rider?.lat),lng=Number(rider?.lng);
+ const hasLocation=Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180&&(lat!==0||lng!==0);
+ const mapRef=useRef<HTMLDivElement|null>(null),mapInstance=useRef<any>(null),markerRef=useRef<any>(null);
+ useEffect(()=>{
+  const L=(window as any).L;
+  if(!L||!mapRef.current)return;
+  const map=L.map(mapRef.current,{scrollWheelZoom:false}).setView([6.5244,3.3792],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  mapInstance.current=map;
+  requestAnimationFrame(()=>map.invalidateSize());
+  return()=>{map.remove();mapInstance.current=null;markerRef.current=null;};
+ },[]);
+ useEffect(()=>{
+  const map=mapInstance.current,(window as any).L;
+  if(!map||!hasLocation)return;
+  const L=(window as any).L;
+  if(!markerRef.current)markerRef.current=L.circleMarker([lat,lng],{radius:9,color:'#ffffff',weight:3,fillColor:'#16834a',fillOpacity:1}).addTo(map);
+  else markerRef.current.setLatLng([lat,lng]);
+  map.setView([lat,lng],16);
+ },[lat,lng,hasLocation]);
+ const updated=rider?.location_updated_at?new Date(rider.location_updated_at):null;
+ const stale=updated?Date.now()-updated.getTime()>90000:false;
+ return <div style={{gridColumn:'1 / -1',width:'100%',flexBasis:'100%',boxSizing:'border-box',marginTop:12,padding:12,border:'1px solid #dce7df',borderRadius:14,background:'var(--card-bg,#f7faf8)'}}>
+  <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8,flexWrap:'wrap'}}><MapPin size={17}/><b>Live rider tracking</b><span style={{marginLeft:'auto',fontSize:12,color:hasLocation&&!stale?'#16834a':'#a16207'}}>{!hasLocation?'Waiting for rider GPS':stale?'GPS update may be delayed':'Live GPS available'}</span></div>
+  <div ref={mapRef} role="application" aria-label={'Live rider location for order '+order.order_number} style={{width:'100%',height:230,borderRadius:10,overflow:'hidden',background:'#e8eee9'}}/>
+  {hasLocation?<div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap',fontSize:12,marginTop:8}}><span>{rider?.vehicle_type||'Delivery rider'}{rider?.vehicle_number?' · '+rider.vehicle_number:''}</span><span>Updated {updated?updated.toLocaleTimeString():'just now'}</span></div>:<p style={{fontSize:13,margin:'8px 0 0',color:'var(--muted,#65756b)'}}>{rider?'The rider has not shared a valid GPS fix yet. The map will update when GPS is available.':'Your rider has been assigned. The live map will appear when their GPS is available.'}</p>}
+  {hasLocation&&<a href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=16/${lat}/${lng}`} target="_blank" rel="noreferrer" style={{display:'inline-block',marginTop:8,fontSize:13}}>Open larger map ↗</a>}
+ </div>;
+}
 
 function VendorCard({vendor,onClick}:{vendor:Vendor;onClick:()=>void}){const open=vendor.is_open&&vendor.accepting_orders;return <button className="vendor-card" onClick={onClick}><div className="vendor-art">{vendor.store_logo_url?<img src={vendor.store_logo_url} alt={vendor.store_name+" logo"} loading="lazy"/>:<><span>{vendor.store_name.slice(0,1).toUpperCase()}</span><Utensils size={26}/></>}</div><div className="vendor-meta"><b>{vendor.store_name}</b><small><MapPin size={13}/>{vendor.address}</small><span className={open?'open-label':'closed-label'}>{open?'Accepting orders':'Currently unavailable'}</span></div><ArrowRight className="vendor-arrow" size={18}/></button>}
