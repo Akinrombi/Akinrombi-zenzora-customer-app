@@ -31,11 +31,12 @@ export default function App(){
  useEffect(()=>{if(!session?.user||!supabase)return; const db=supabase; const u=session.user; const initial={full_name:u.user_metadata?.full_name||u.user_metadata?.name||u.email?.split('@')[0]||'',email:u.email||'',phone:''}; setProfile(p=>({...initial,phone:p.phone})); db.from('customer_profiles').upsert({id:u.id,full_name:initial.full_name,email:initial.email},{onConflict:'id'}).then(async()=>{const {data}=await db.from('customer_profiles').select('full_name,email,phone').eq('id',u.id).maybeSingle();if(data)setProfile({full_name:data.full_name||initial.full_name,email:data.email||initial.email,phone:data.phone||''});}); loadCustomerData(); const channel=db.channel('customer-live-'+u.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'customer_id=eq.'+u.id},()=>loadCustomerData()).on('postgres_changes',{event:'*',schema:'public',table:'ride_requests',filter:'customer_user_id=eq.'+u.id},()=>loadCustomerData()).on('postgres_changes',{event:'*',schema:'public',table:'customer_notifications',filter:'customer_id=eq.'+u.id},()=>loadCustomerData()).subscribe(); return()=>{db.removeChannel(channel);};},[session?.user?.id]);
  useEffect(()=>{
   if(!supabase||!session?.user)return;
+  const db=supabase;
   const refreshRiderLocations=async()=>{
    const active=orders.filter((order:any)=>order.rider_id&&!['delivered','cancelled'].includes(String(order.status||'').toLowerCase()));
    const ids=[...new Set(active.map((order:any)=>order.rider_id))] as string[];
    if(!ids.length){setRiderLocations({});return;}
-   const {data,error}=await supabase.from('customer_rider_locations').select('id,lat,lng,location_updated_at,vehicle_type,vehicle_number').in('id',ids);
+   const {data,error}=await db.from('customer_rider_locations').select('id,lat,lng,location_updated_at,vehicle_type,vehicle_number').in('id',ids);
    if(error){console.warn('Could not refresh assigned rider location:',error.message);return;}
    const next:Record<string,RiderLocation>={};
    for(const location of data||[])next[location.id]=location as RiderLocation;
