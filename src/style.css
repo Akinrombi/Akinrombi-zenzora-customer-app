@@ -49,3 +49,12 @@
 .stars{display:flex;gap:5px}
 .stars button{border:0;background:transparent;padding:3px;cursor:pointer}
 @media(max-width:720px){.wallet-card{padding:20px}.wallet-card strong{font-size:29px}.wallet-topup{padding:15px}.notification-item{padding:11px;gap:8px}.promo-row{align-items:stretch}.promo-row input{font-size:12px}.order-actions{gap:8px}.review-box{min-width:100%}.wallet-tx{padding:11px}}
+
+.vendor-reviews{max-width:760px;margin:28px 0 8px;padding:18px;background:#fff;border:1px solid #e8eee8;border-radius:15px}
+.vendor-reviews .section-head{margin:0 0 12px;align-items:center}
+.vendor-reviews .section-head h2{font-size:18px;margin:4px 0}
+.vendor-reviews .section-head>strong{display:flex;align-items:center;gap:5px;font-size:13px;color:#425449}
+.vendor-review{padding:12px 0;border-top:1px solid #eef1ed}
+.stars-static{color:#e6a022;letter-spacing:2px;font-size:15px}
+.vendor-review p{font-size:12px;line-height:1.5;color:#59675e;margin:6px 0}
+.vendor-review small{font-size:10px;color:#929b94}
