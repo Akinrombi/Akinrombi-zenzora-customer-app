@@ -115,7 +115,7 @@ function LiveRiderTracking({order,rider}:{order:any;rider?:RiderLocation}){
   return()=>{map.remove();mapInstance.current=null;markerRef.current=null;};
  },[]);
  useEffect(()=>{
-  const map=mapInstance.current,(window as any).L;
+  const map=mapInstance.current;
   if(!map||!hasLocation)return;
   const L=(window as any).L;
   if(!markerRef.current)markerRef.current=L.circleMarker([lat,lng],{radius:9,color:'#ffffff',weight:3,fillColor:'#16834a',fillOpacity:1}).addTo(map);
