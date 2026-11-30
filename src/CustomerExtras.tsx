@@ -16,19 +16,21 @@ export default function CustomerExtras({userId,vendors,menu}:Props){
  const [label,setLabel]=useState('Home'),[address,setAddress]=useState(''),[newAddressId,setNewAddressId]=useState('');
  const [subject,setSubject]=useState('Customer support'),[supportText,setSupportText]=useState(''),[activeConversation,setActiveConversation]=useState('');
  const [scheduleVendor,setScheduleVendor]=useState(''),[scheduleItems,setScheduleItems]=useState<Record<string,number>>({}),[scheduleAt,setScheduleAt]=useState(localDate(new Date(Date.now()+2*60*60*1000))),[scheduleAddress,setScheduleAddress]=useState('');
- const [allergenText,setAllergenText]=useState('');
+ const [allergenText,setAllergenText]=useState(''),[loyalty,setLoyalty]=useState<any>({points:0,completed_orders:0}),[cancelPolicies,setCancelPolicies]=useState<any[]>([]);
 
  async function load(){
   if(!supabase)return;
-  const [f,a,d,c,p,r]=await Promise.all([
+  const [f,a,d,c,p,r,l,cp]=await Promise.all([
    supabase.from('customer_favorites').select('*').eq('customer_id',userId).order('created_at',{ascending:false}),
    supabase.from('customer_addresses').select('*').eq('customer_id',userId).order('is_default',{ascending:false}),
    supabase.from('vendor_flash_deals').select('*').eq('is_active',true).lte('starts_at',new Date().toISOString()).gt('ends_at',new Date().toISOString()).order('ends_at'),
    supabase.from('customer_support_conversations').select('*').eq('customer_id',userId).order('updated_at',{ascending:false}),
    supabase.from('customer_preferences').select('*').eq('customer_id',userId).maybeSingle(),
-   supabase.from('customer_referrals').select('referral_code').eq('referrer_id',userId).maybeSingle()
+   supabase.from('customer_referrals').select('referral_code').eq('referrer_id',userId).maybeSingle(),
+    supabase.rpc('customer_loyalty_summary'),
+    supabase.from('order_cancellation_policies').select('id,title,stage,policy_text').eq('active',true).order('sort_order')
   ]);
-  if(f.data)setFavorites(f.data);if(a.data)setAddresses(a.data);if(d.data)setDeals(d.data);if(c.data)setConversations(c.data);if(p.data)setPreferences(p.data);if(r.data?.referral_code)setReferralCode(r.data.referral_code);
+  if(f.data)setFavorites(f.data);if(a.data)setAddresses(a.data);if(d.data)setDeals(d.data);if(c.data)setConversations(c.data);if(p.data)setPreferences(p.data);if(l.data)setLoyalty(l.data);if(cp.data)setCancelPolicies(cp.data);if(r.data?.referral_code)setReferralCode(r.data.referral_code);
   if(!r.data?.referral_code){const code='ZEN'+userId.replaceAll('-','').slice(0,7).toUpperCase();const {data,error}=await supabase.from('customer_referrals').insert({referrer_id:userId,referral_code:code}).select('referral_code').single();if(!error&&data)setReferralCode(data.referral_code);}
  }
  useEffect(()=>{void load();},[userId]);
@@ -43,7 +45,7 @@ export default function CustomerExtras({userId,vendors,menu}:Props){
  async function createConversation(){if(!supabase)return;const {data,error}=await supabase.from('customer_support_conversations').insert({customer_id:userId,subject:subject.trim()||'Customer support'}).select().single();if(error){setMessage(error.message);return;}setConversations(x=>[data,...x]);setActiveConversation(data.id);}
  async function sendSupport(e:React.FormEvent){e.preventDefault();if(!supabase||!activeConversation||!supportText.trim())return;const {data,error}=await supabase.from('customer_support_messages').insert({conversation_id:activeConversation,sender_id:userId,message:supportText.trim()}).select().single();if(error){setMessage(error.message);return;}setMessages(x=>[...x,data]);setSupportText('');}
  async function scheduleOrder(e:React.FormEvent){e.preventDefault();if(!supabase)return;const chosen=Object.entries(scheduleItems).filter(([,qty])=>qty>0).map(([menu_item_id,quantity])=>({menu_item_id,quantity}));if(!chosen.length||!scheduleVendor||!scheduleAddress.trim()){setMessage('Choose a store, at least one item and a delivery address.');return;}const when=new Date(scheduleAt);if(!Number.isFinite(when.getTime())||when.getTime()<Date.now()+30*60*1000){setMessage('Choose a time at least 30 minutes from now.');return;}setBusy(true);const {error}=await supabase.from('customer_scheduled_orders').insert({customer_id:userId,vendor_id:scheduleVendor,items:chosen,requested_for:when.toISOString(),delivery_address:scheduleAddress.trim()});setBusy(false);setMessage(error?.message||'Scheduled order request sent. The store must confirm it before it becomes a payable order.');if(!error){setScheduleItems({});setScheduleAddress('');}}
- const tabs=[['referrals','Refer & earn'],['favorites','Favourites'],['schedule','Schedule'],['support','Support'],['deals','Flash deals'],['addresses','Addresses'],['preferences','Food preferences']];
+ const tabs=[['referrals','Refer & earn'],['favorites','Favourites'],['schedule','Schedule'],['support','Support'],['deals','Flash deals'],['addresses','Addresses'],['preferences','Food preferences'],['loyalty','Loyalty & cancellation']];
  return <section className="extras-wrap"><div className="page-head"><span className="eyebrow">MORE FROM ZENZORA</span><h1>More ways to make life easier</h1><p>Rewards, saved places, planned orders and personal support.</p></div>
  <div className="extras-tabs">{tabs.map(([id,name])=><button key={id} className={section===id?'active':''} onClick={()=>{setSection(id);setMessage('');}}>{name}</button>)}</div>
  {message&&<div className="notice-bar"><span>{message}</span><button onClick={()=>setMessage('')}>×</button></div>}
