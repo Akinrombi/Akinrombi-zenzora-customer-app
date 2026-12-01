@@ -24,12 +24,7 @@
           "locationWhenInUsePermission": "ZENZORA uses your location to set delivery pickup points, calculate delivery fees and help drivers find you."
         }
       ],
-      [
-        "@react-native-google-signin/google-signin",
-        {
-          "iosUrlScheme": "com.googleusercontent.apps.REPLACE_WITH_IOS_CLIENT_ID"
-        }
-      ]
+      "@react-native-google-signin/google-signin"
     ],
     "extra": {
       "eas": {
