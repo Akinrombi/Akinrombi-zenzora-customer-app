@@ -40,6 +40,8 @@ export default function App(){
   supabase.from('customer_wallets').select('balance').eq('user_id',uid).maybeSingle(),
   supabase.from('customer_wallet_transactions').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(30)
  ]);
+  const failed=[v,m,o,r,p,w,t].find(x=>x.error);
+  setNotice(failed?'Some account data could not load: '+failed.error.message:'');
   if(v.data)setVendors(v.data as Vendor[]);if(m.data)setMenu(m.data as Item[]);if(o.data)setOrders(o.data);if(r.data)setRides(r.data);
   const next={full_name:p.data?.full_name||user.user_metadata?.full_name||user.email?.split('@')[0]||'',email:user.email||'',phone:p.data?.phone||user.phone||''};setProfile(next);
   if(w.data)setWallet(Number(w.data.balance||0));if(t.data)setTransactions(t.data);
