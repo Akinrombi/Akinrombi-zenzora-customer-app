@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "ZENZORA Customer",
+  "short_name": "ZENZORA",
+  "description": "Food, groceries, package delivery and rides in one app.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f8f6",
+  "theme_color": "#f47721",
+  "icons": [
+    {
+      "src": "/zenzora-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
