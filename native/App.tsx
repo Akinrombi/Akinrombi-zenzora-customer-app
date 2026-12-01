@@ -1,198 +1,99 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable,
-  SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
-} from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Location from 'expo-location';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import * as ImagePicker from 'expo-image-picker';
+import * as WebBrowser from 'expo-web-browser';
+import * as ExpoLinking from 'expo-linking';
 import { supabase, configReady } from './src/lib/supabase';
 
-type Vendor = { id: string; store_name: string; address?: string; store_type?: string; is_open?: boolean; accepting_orders?: boolean; store_logo_url?: string };
-type MenuItem = { id: string; vendor_id: string; name: string; category?: string; price: number; description?: string; image_url?: string };
-type Tab = 'home' | 'orders' | 'rides' | 'profile';
+type Vendor={id:string;store_name:string;address:string;store_type:string;is_open:boolean;accepting_orders:boolean;store_logo_url?:string|null;lat?:number|null;lng?:number|null;latitude?:number|null;longitude?:number|null};
+type Item={id:string;vendor_id:string;name:string;category:string;price:number;in_stock:boolean;description?:string|null;image_url?:string|null;product_type?:string;department?:string|null};
+type Line={item:Item;qty:number};
+type Point={lat:number;lng:number;label:string};
+type Tab='home'|'food'|'groceries'|'rides'|'orders'|'wallet'|'profile'|'package';
+const ORANGE='#F47721', GREEN='#167347';
+const money=(n:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n||0));
+const errText=(e:any)=>e?.message||'Something went wrong. Please try again.';
+const safeStatus=(s:any)=>String(s||'pending').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 
-const orange = '#F47721';
-const money = (value: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(Number(value || 0));
+export default function App(){
+ const [session,setSession]=useState<any>(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const [authMode,setAuthMode]=useState<'login'|'signup'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[fullName,setFullName]=useState('');
+ const [tab,setTab]=useState<Tab>('home'),[vendors,setVendors]=useState<Vendor[]>([]),[menu,setMenu]=useState<Item[]>([]),[selectedVendor,setSelectedVendor]=useState<Vendor|null>(null),[search,setSearch]=useState('');
+ const [cart,setCart]=useState<Line[]>([]),[orders,setOrders]=useState<any[]>([]),[rides,setRides]=useState<any[]>([]);
+ const [profile,setProfile]=useState({full_name:'',email:'',phone:''}),[wallet,setWallet]=useState(0),[transactions,setTransactions]=useState<any[]>([]);
+ const [deliveryAddress,setDeliveryAddress]=useState(''),[deliveryPoint,setDeliveryPoint]=useState<Point|null>(null),[deliverySearch,setDeliverySearch]=useState(''),[deliveryResults,setDeliveryResults]=useState<any[]>([]),[deliveryQuote,setDeliveryQuote]=useState<any>(null),[notes,setNotes]=useState(''),[payment,setPayment]=useState<'pay_on_delivery'|'paystack'|'wallet'>('pay_on_delivery'),[promo,setPromo]=useState('');
+ const [pickup,setPickup]=useState(''),[destination,setDestination]=useState(''),[pickupPoint,setPickupPoint]=useState<Point|null>(null),[destinationPoint,setDestinationPoint]=useState<Point|null>(null),[pickupResults,setPickupResults]=useState<any[]>([]),[destinationResults,setDestinationResults]=useState<any[]>([]),[rideQuote,setRideQuote]=useState<any>(null),[ridePayment,setRidePayment]=useState<'cash'|'paystack'|'wallet'>('cash'),[passengers,setPassengers]=useState('1');
+ const [topup,setTopup]=useState('2000'),[packageRecipient,setPackageRecipient]=useState(''),[packagePhone,setPackagePhone]=useState(''),[packagePickup,setPackagePickup]=useState(''),[packageDropoff,setPackageDropoff]=useState(''),[packagePickupPoint,setPackagePickupPoint]=useState<Point|null>(null),[packageDropoffPoint,setPackageDropoffPoint]=useState<Point|null>(null),[packagePhoto,setPackagePhoto]=useState<any>(null),[packageDescription,setPackageDescription]=useState(''),[packageContents,setPackageContents]=useState(''),[packageWeight,setPackageWeight]=useState('1'),[packageSafe,setPackageSafe]=useState(false),[packageProhibited,setPackageProhibited]=useState(false);
+ const cartTotal=useMemo(()=>cart.reduce((sum,l)=>sum+l.item.price*l.qty,0),[cart]);
+ const cartCount=cart.reduce((sum,l)=>sum+l.qty,0);
 
-GoogleSignin.configure({
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
-  offlineAccess: false,
-});
+ useEffect(()=>{if(!supabase){setLoading(false);return;}supabase.auth.getSession().then(({data})=>setSession(data.session)).finally(()=>setLoading(false));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{setSession(s);setLoading(false);});return()=>subscription.unsubscribe();},[]);
+ useEffect(()=>{if(!session?.user||!supabase)return;void loadData(session.user);const ch=supabase.channel('native-customer-'+session.user.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'customer_id=eq.'+session.user.id},()=>void loadData(session.user)).on('postgres_changes',{event:'*',schema:'public',table:'ride_requests',filter:'customer_user_id=eq.'+session.user.id},()=>void loadData(session.user)).subscribe();return()=>{void supabase.removeChannel(ch);};},[session?.user?.id]);
+ async function loadData(user:any){if(!supabase)return;const uid=user.id;const [v,m,o,r,p,w,t]=await Promise.all([
+  supabase.from('customer_vendors').select('*').order('store_name'),
+  supabase.from('menu_items').select('*').eq('in_stock',true).order('name'),
+  supabase.from('orders').select('*').eq('customer_id',uid).order('created_at',{ascending:false}).limit(50),
+  supabase.from('ride_requests').select('*').eq('customer_user_id',uid).order('created_at',{ascending:false}).limit(50),
+  supabase.from('customer_profiles').select('full_name,email,phone').eq('id',uid).maybeSingle(),
+  supabase.from('customer_wallets').select('balance').eq('user_id',uid).maybeSingle(),
+  supabase.from('customer_wallet_transactions').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(30)
+ ]);
+  if(v.data)setVendors(v.data as Vendor[]);if(m.data)setMenu(m.data as Item[]);if(o.data)setOrders(o.data);if(r.data)setRides(r.data);
+  const next={full_name:p.data?.full_name||user.user_metadata?.full_name||user.email?.split('@')[0]||'',email:user.email||'',phone:p.data?.phone||user.phone||''};setProfile(next);
+  if(w.data)setWallet(Number(w.data.balance||0));if(t.data)setTransactions(t.data);
+  await supabase.from('customer_profiles').upsert({id:uid,full_name:next.full_name,email:next.email},{onConflict:'id'});
+ }
+ async function auth(){if(!supabase)return;setBusy(true);try{if(authMode==='signup'){const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim()}}});if(error)throw error;if(!data.session)Alert.alert('Confirm your email','Check your inbox to finish creating your ZENZORA account.');}else{const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;}}catch(e:any){Alert.alert('Account error',errText(e));}finally{setBusy(false);}}
+ async function googleAuth(){if(!supabase)return;setBusy(true);try{const redirect=ExpoLinking.createURL('auth/callback');const {data,error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});if(error||!data.url)throw error||new Error('Google could not start.');const result=await WebBrowser.openAuthSessionAsync(data.url,redirect);if(result.type==='success'&&result.url){const parsed=ExpoLinking.parse(result.url);const params:any={...(parsed.queryParams||{})};const hash=result.url.split('#')[1];if(hash)new URLSearchParams(hash).forEach((v,k)=>params[k]=v);if(params.access_token&&params.refresh_token){const {error:setError}=await supabase.auth.setSession({access_token:String(params.access_token),refresh_token:String(params.refresh_token)});if(setError)throw setError;}else if(params.error_description)throw new Error(String(params.error_description));}}catch(e:any){Alert.alert('Google sign-in failed',errText(e)+' If this is the first setup, add zenzora://auth/callback to the Supabase Auth redirect URL allowlist.');}finally{setBusy(false);}}
+ async function signOut(){await supabase?.auth.signOut();setCart([]);setSelectedVendor(null);setTab('home');}
+ async function locate(setPoint:(p:Point)=>void,setAddress:(s:string)=>void){try{const p=await Location.requestForegroundPermissionsAsync();if(p.status!=='granted')throw new Error('Allow location access while using ZENZORA.');const pos=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});const label=pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5);setPoint({lat:pos.coords.latitude,lng:pos.coords.longitude,label});setAddress(label);}catch(e:any){Alert.alert('Location unavailable',errText(e));}}
+ async function searchPlaces(q:string,which:'delivery'|'pickup'|'destination'|'packagePickup'|'packageDropoff'){if(q.trim().length<3){Alert.alert('Search location','Enter at least 3 characters.');return;}try{const response=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(q+', Nigeria')+'&limit=6&lang=en&lat=6.5244&lon=3.3792');if(!response.ok)throw new Error('Location search is unavailable.');const data=await response.json();const results=(data.features||[]).map((f:any)=>{const p=f.properties||{},[lng,lat]=f.geometry.coordinates;return{label:[p.name,p.street,p.district,p.city||p.locality,p.state].filter(Boolean).join(', ')||q,lat:Number(lat),lng:Number(lng)};});const setter:any={delivery:setDeliveryResults,pickup:setPickupResults,destination:setDestinationResults,packagePickup:setDeliveryResults,packageDropoff:setDestinationResults};setter[which](results);if(!results.length)Alert.alert('No places found','Try a street, estate, area or landmark.');}catch(e:any){Alert.alert('Location search',errText(e));}}
+ function selectPlace(p:any,which:'delivery'|'pickup'|'destination'|'packagePickup'|'packageDropoff'){const point={lat:p.lat,lng:p.lng,label:p.label};if(which==='delivery'){setDeliveryPoint(point);setDeliveryAddress(p.label);setDeliveryResults([]);}if(which==='pickup'){setPickupPoint(point);setPickup(p.label);setPickupResults([]);setRideQuote(null);}if(which==='destination'){setDestinationPoint(point);setDestination(p.label);setDestinationResults([]);setRideQuote(null);}if(which==='packagePickup'){setPackagePickupPoint(point);setPackagePickup(p.label);setDeliveryResults([]);}if(which==='packageDropoff'){setPackageDropoffPoint(point);setPackageDropoff(p.label);setDestinationResults([]);}}
+ async function openVendor(v:Vendor){setSelectedVendor(v);setSearch('');setTab(['supermarket','grocery','convenience','mini_mart','minimart'].includes(String(v.store_type).toLowerCase())?'groceries':'food');}
+ function addItem(item:Item){if(!selectedVendor||!selectedVendor.is_open||!selectedVendor.accepting_orders){Alert.alert('Store unavailable','This store is not accepting orders right now.');return;}if(cart.some(x=>x.item.vendor_id!==item.vendor_id)){Alert.alert('One store per basket','Finish or clear your current basket before shopping at another store.');return;}setCart(prev=>{const old=prev.find(x=>x.item.id===item.id);if(old&&old.qty>=30)return prev;return old?prev.map(x=>x.item.id===item.id?{...x,qty:x.qty+1}:x):[...prev,{item,qty:1}];});}
+ function qty(id:string,delta:number){setCart(prev=>prev.map(x=>x.item.id===id?{...x,qty:Math.max(0,Math.min(30,x.qty+delta))}:x).filter(x=>x.qty>0));}
+ async function quoteDelivery(){if(!supabase||!selectedVendor||!deliveryPoint)return;setBusy(true);try{const {data,error}=await supabase.functions.invoke('create-customer-order',{body:{action:'quote',vendor_id:selectedVendor.id,delivery_lat:deliveryPoint.lat,delivery_lng:deliveryPoint.lng}});if(error||!data||typeof data.delivery_fee!=='number')throw new Error(data?.error||error?.message||'Could not calculate route.');setDeliveryQuote(data);}catch(e:any){Alert.alert('Delivery quote',errText(e));setDeliveryQuote(null);}finally{setBusy(false);}}
+ async function checkout(){if(!supabase||!session?.user||!selectedVendor)return;if(!cart.length||!deliveryAddress.trim()||!deliveryPoint||!deliveryQuote){Alert.alert('Complete checkout','Add items, choose your delivery point and calculate the delivery fee.');return;}if(!profile.phone.trim()){Alert.alert('Phone number required','Add your phone number in Profile before ordering.');setTab('profile');return;}setBusy(true);try{const {data,error}=await supabase.functions.invoke('create-customer-order',{body:{action:'create',vendor_id:selectedVendor.id,items:cart.map(x=>({menu_item_id:x.item.id,quantity:x.qty})),delivery_address:deliveryAddress,delivery_lat:deliveryPoint.lat,delivery_lng:deliveryPoint.lng,customer_name:profile.full_name,customer_phone:profile.phone,notes:notes||null,payment_method:payment,promo_code:promo||null}});const orderId=data?.order_id;if(error||!orderId)throw new Error(data?.error||error?.message||'Could not create your order.');if(payment==='paystack'){const {data:pay,error:payError}=await supabase.functions.invoke('paystack-initialize',{body:{order_id:orderId}});if(payError||!pay?.authorization_url)throw new Error(pay?.error||payError?.message||'Paystack could not start. Your order is saved pending payment.');await Linking.openURL(pay.authorization_url);return;}setCart([]);setSelectedVendor(null);setDeliveryAddress('');setDeliveryPoint(null);setDeliveryQuote(null);setNotes('');setPromo('');setTab('orders');Alert.alert('Order placed','Your order has been sent.');await loadData(session.user);}catch(e:any){Alert.alert('Checkout failed',errText(e));}finally{setBusy(false);}}
+ async function quoteRide(){if(!supabase||!pickup.trim()||!destination.trim())return;setBusy(true);try{const {data,error}=await supabase.functions.invoke('ride-booking',{body:{action:'quote',pickup_address:pickup,destination_address:destination,pickup_lat:pickupPoint?.lat??null,pickup_lng:pickupPoint?.lng??null,destination_lat:destinationPoint?.lat??null,destination_lng:destinationPoint?.lng??null}});if(error||!data?.success)throw new Error(data?.error||error?.message||'Could not calculate ride fare.');setRideQuote(data);}catch(e:any){Alert.alert('Ride estimate',errText(e));}finally{setBusy(false);}}
+ async function bookRide(){if(!supabase||!session?.user||!rideQuote||!profile.phone.trim())return Alert.alert('Missing details','Save your phone number and calculate the fare first.');setBusy(true);try{const {data,error}=await supabase.functions.invoke('ride-booking',{body:{action:'create',pickup_address:pickup,destination_address:destination,customer_phone:profile.phone,passenger_count:Number(passengers),payment_method:ridePayment,pickup_lat:pickupPoint?.lat??null,pickup_lng:pickupPoint?.lng??null,destination_lat:destinationPoint?.lat??null,destination_lng:destinationPoint?.lng??null}});if(error||!data?.success||!data?.ride_request_id)throw new Error(data?.error||error?.message||'Ride request failed.');if(ridePayment==='paystack'){const {data:pay,error:payError}=await supabase.functions.invoke('ride-payment',{body:{action:'initialize',ride_request_id:data.ride_request_id}});if(payError||!pay?.authorization_url)throw new Error(pay?.error||payError?.message||'Could not start ride payment.');await Linking.openURL(pay.authorization_url);return;}setTab('orders');setRideQuote(null);Alert.alert('Ride requested','We are looking for an available driver.');await loadData(session.user);}catch(e:any){Alert.alert('Ride booking failed',errText(e));}finally{setBusy(false);}}
+ async function topUp(){if(!supabase)return;const amount=Number(topup);if(!Number.isSafeInteger(amount)||amount<500||amount>500000)return Alert.alert('Invalid amount','Enter ₦500 to ₦500,000.');setBusy(true);try{const {data,error}=await supabase.functions.invoke('wallet-paystack',{body:{action:'initialize',amount}});if(error||!data?.authorization_url)throw new Error(data?.error||error?.message||'Could not start wallet top-up.');await Linking.openURL(data.authorization_url);}catch(e:any){Alert.alert('Wallet top-up',errText(e));}finally{setBusy(false);}}
+ async function pickPackagePhoto(){const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted)return Alert.alert('Photo permission','Allow photo access to upload a parcel photo.');const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:0.8,base64:false});if(!result.canceled)setPackagePhoto(result.assets[0]);}
+ async function createPackage(){if(!supabase||!session?.user)return;if(!packagePhoto||!packagePickupPoint||!packageDropoffPoint||!packageSafe||!packageProhibited)return Alert.alert('Complete package details','Add a parcel photo, both location pins and both safety confirmations.');setBusy(true);let path='';try{const ext=String(packagePhoto.fileName||packagePhoto.uri).split('.').pop()?.toLowerCase()==='png'?'png':'jpg';path=session.user.id+'/'+Date.now()+'.'+ext;const blob=await fetch(packagePhoto.uri).then(r=>r.blob());const {error:upError}=await supabase.storage.from('package-photos').upload(path,blob,{contentType:ext==='png'?'image/png':'image/jpeg',upsert:false});if(upError)throw upError;const {data,error}=await supabase.rpc('create_package_delivery',{p_recipient_name:packageRecipient,p_recipient_phone:packagePhone,p_pickup_address:packagePickup,p_pickup_lat:packagePickupPoint.lat,p_pickup_lng:packagePickupPoint.lng,p_dropoff_address:packageDropoff,p_dropoff_lat:packageDropoffPoint.lat,p_dropoff_lng:packageDropoffPoint.lng,p_package_category:'other',p_package_size:'medium',p_weight_kg:Number(packageWeight),p_package_description:packageDescription,p_declared_contents:packageContents,p_safety_declaration:packageSafe,p_prohibited_items_acknowledged:packageProhibited,p_package_photo_url:path});if(error||!data?.id)throw error||new Error('Could not create package request.');Alert.alert('Package request created','Request ID: '+data.id+'\nPickup code: '+data.pickup_code+'\nDelivery code: '+data.delivery_code+'\nKeep these codes private and share the delivery code only with the recipient.');setPackageRecipient('');setPackagePhone('');setPackagePhoto(null);setPackageDescription('');setPackageContents('');setPackageSafe(false);setPackageProhibited(false);}catch(e:any){if(path)await supabase.storage.from('package-photos').remove([path]);Alert.alert('Package delivery',errText(e));}finally{setBusy(false);}}
+ async function saveProfile(){if(!supabase||!session?.user)return;setBusy(true);const {error}=await supabase.from('customer_profiles').upsert({id:session.user.id,...profile,updated_at:new Date().toISOString()},{onConflict:'id'});setBusy(false);if(error)Alert.alert('Profile',error.message);else Alert.alert('Saved','Your profile has been updated.');}
+ async function requestDelete(){if(!supabase||!profile.email)return;Alert.alert('Delete account request','Submit a request to delete your ZENZORA customer account?', [{text:'Cancel',style:'cancel'},{text:'Submit request',style:'destructive',onPress:async()=>{const {data,error}=await supabase.functions.invoke('request-privacy-action',{body:{request_type:'account_deletion',service:'customer',email:profile.email}});if(error||!data?.accepted)Alert.alert('Request failed',data?.error||error?.message||'Could not submit request.');else Alert.alert('Request received',data.reference||data.message||'Your request has been received.');}}]);}
+ async function markRead(id:string){const {error}=await supabase!.from('customer_notifications').update({is_read:true}).eq('id',id);if(error)Alert.alert('Notification',error.message);else await loadData(session.user);}
+ const stores=vendors.filter(v=>v.store_name.toLowerCase().includes(search.toLowerCase())||v.address.toLowerCase().includes(search.toLowerCase()));
+ const storeItems=menu.filter(i=>i.vendor_id===selectedVendor?.id&&i.name.toLowerCase().includes(search.toLowerCase()));
+ const deliveryTotal=cartTotal+Number(deliveryQuote?.delivery_fee||0);
+ if(loading)return <SafeAreaView style={s.center}><ActivityIndicator size="large" color={ORANGE}/><Text style={s.muted}>Loading ZENZORA…</Text></SafeAreaView>;
+ if(!configReady)return <SafeAreaView style={s.center}><Text style={s.brand}>ZENZORA</Text><Text style={s.muted}>App setup is incomplete. Supabase settings are missing.</Text></SafeAreaView>;
+ if(!session)return <SafeAreaView style={s.safe}><StatusBar barStyle="dark-content"/><KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={s.auth}><View style={s.logo}><Text style={s.logoText}>Z</Text></View><Text style={s.brand}>ZENZORA</Text><Text style={s.tag}>Everything, delivered.</Text><Text style={s.heading}>{authMode==='login'?'Welcome back':'Create your account'}</Text><Text style={s.muted}>Food, groceries, packages and rides in one app.</Text>{authMode==='signup'&&<Field label="Full name" value={fullName} onChangeText={setFullName} placeholder="Your full name"/>}<Field label="Email address" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address"/><Field label="Password" value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry/><Action title={authMode==='login'?'Sign in':'Create account'} onPress={auth} busy={busy}/><Action title="Continue with Google" onPress={googleAuth} secondary/><Pressable onPress={()=>setAuthMode(authMode==='login'?'signup':'login')} style={s.switch}><Text style={s.link}>{authMode==='login'?'New to ZENZORA? Create account':'Already have an account? Sign in'}</Text></Pressable></KeyboardAvoidingView></SafeAreaView>;
 
-export default function App() {
-  const [session, setSession] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<Tab>('home');
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [items, setItems] = useState<MenuItem[]>([]);
-  const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [rides, setRides] = useState<any[]>([]);
-  const [locationText, setLocationText] = useState('Location not set');
-  const [locationBusy, setLocationBusy] = useState(false);
-
-  useEffect(() => {
-    if (!supabase) { setLoading(false); return; }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session)).finally(() => setLoading(false));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
-      setLoading(false);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!session?.user || !supabase) return;
-    let active = true;
-    const load = async () => {
-      const uid = session.user.id;
-      const [v, o, r] = await Promise.all([
-        supabase!.from('customer_vendors').select('id,store_name,address,store_type,is_open,accepting_orders,store_logo_url').order('store_name'),
-        supabase!.from('orders').select('*').eq('customer_id', uid).order('created_at', { ascending: false }).limit(40),
-        supabase!.from('ride_requests').select('*').eq('customer_user_id', uid).order('created_at', { ascending: false }).limit(40),
-      ]);
-      if (!active) return;
-      if (v.data) setVendors(v.data as Vendor[]);
-      if (o.data) setOrders(o.data);
-      if (r.data) setRides(r.data);
-    };
-    void load();
-    return () => { active = false; };
-  }, [session?.user?.id]);
-
-  const signIn = async () => {
-    if (!supabase) return Alert.alert('Setup needed', 'The Supabase settings have not been added to this build.');
-    if (!email.trim() || !password) return Alert.alert('Missing details', 'Enter your email and password.');
-    setBusy(true);
-    const result = authMode === 'login'
-      ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-      : await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } });
-    setBusy(false);
-    if (result.error) return Alert.alert('Could not continue', result.error.message);
-    if (authMode === 'signup' && !result.data.session) Alert.alert('Check your email', 'Your account was created. Follow the confirmation instructions if email confirmation is enabled.');
-  };
-
-  const googleSignIn = async () => {
-    if (!supabase) return Alert.alert('Setup needed', 'Supabase settings are missing.');
-    if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID) return Alert.alert('Google setup needed', 'Add the Google Web OAuth client ID to the native build configuration.');
-    setBusy(true);
-    try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const result = await GoogleSignin.signIn();
-      if (result.type !== 'success') return;
-      const { idToken } = await GoogleSignin.getTokens();
-      if (!idToken) throw new Error('Google did not return an ID token. Check the Android OAuth client and signing SHA-1.');
-      const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
-      if (error) throw error;
-    } catch (error: any) {
-      Alert.alert('Google sign-in failed', error?.message || 'Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const getCurrentLocation = async () => {
-    setLocationBusy(true);
-    try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== 'granted') {
-        Alert.alert('Location permission', 'Allow ZENZORA to access your location while using the app so we can set pickup and delivery points.');
-        return;
-      }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setLocationText(position.coords.latitude.toFixed(5) + ', ' + position.coords.longitude.toFixed(5));
-    } catch (error: any) {
-      Alert.alert('Could not get location', error?.message || 'Check that location services are enabled.');
-    } finally {
-      setLocationBusy(false);
-    }
-  };
-
-  const openVendor = async (vendor: Vendor) => {
-    if (!supabase) return;
-    setSelectedVendor(vendor);
-    const { data, error } = await supabase.from('menu_items').select('id,vendor_id,name,category,price,description,image_url').eq('vendor_id', vendor.id).eq('in_stock', true).order('name');
-    if (error) Alert.alert('Menu unavailable', error.message);
-    setItems((data || []) as MenuItem[]);
-  };
-
-  const signOut = async () => { await supabase?.auth.signOut(); setSelectedVendor(null); setTab('home'); };
-
-  if (loading) return <SafeAreaView style={styles.center}><ActivityIndicator size="large" color={orange} /><Text style={styles.muted}>Loading ZENZORA…</Text></SafeAreaView>;
-
-  if (!session) return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFF" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.authWrap}>
-        <View style={styles.brandMark}><Text style={styles.brandO}>Z</Text></View>
-        <Text style={styles.brand}>ZENZORA</Text>
-        <Text style={styles.tagline}>Everything, delivered.</Text>
-        <Text style={styles.heading}>{authMode === 'login' ? 'Welcome back' : 'Create your account'}</Text>
-        <Text style={styles.muted}>Sign in to order food, shop and book a ride.</Text>
-        {authMode === 'signup' && <TextInput value={fullName} onChangeText={setFullName} placeholder="Full name" style={styles.input} />}
-        <TextInput value={email} onChangeText={setEmail} placeholder="Email address" keyboardType="email-address" autoCapitalize="none" style={styles.input} />
-        <TextInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry style={styles.input} />
-        <Pressable style={[styles.primary, busy && styles.disabled]} onPress={signIn} disabled={busy}>
-          {busy ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryText}>{authMode === 'login' ? 'Sign in' : 'Create account'}</Text>}
-        </Pressable>
-        <Pressable style={styles.googleButton} onPress={googleSignIn} disabled={busy}>
-          <Text style={styles.googleText}>G  Continue with Google</Text>
-        </Pressable>
-        <Pressable onPress={() => setAuthMode(authMode === 'login' ? 'signup' : 'login')} style={styles.switchAuth}>
-          <Text style={styles.switchText}>{authMode === 'login' ? "New to ZENZORA? Create account" : 'Already have an account? Sign in'}</Text>
-        </Pressable>
-        {!configReady && <Text style={styles.warning}>App setup is incomplete: Supabase environment settings are required.</Text>}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-
-  return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFF" />
-      <View style={styles.topbar}>
-        <View><Text style={styles.brandSmall}>ZENZORA</Text><Text style={styles.topSub}>Everything, delivered.</Text></View>
-        <Pressable style={styles.locationChip} onPress={getCurrentLocation} disabled={locationBusy}>
-          {locationBusy ? <ActivityIndicator color={orange} /> : <Text style={styles.locationIcon}>⌖</Text>}
-          <Text numberOfLines={1} style={styles.locationLabel}>{locationText === 'Location not set' ? 'Set location' : 'Location set'}</Text>
-        </Pressable>
-      </View>
-      <View style={styles.content}>
-        {tab === 'home' && (
-          <ScrollView>
-            {selectedVendor ? (
-              <>
-                <Pressable onPress={() => setSelectedVendor(null)}><Text style={styles.back}>‹  All stores</Text></Pressable>
-                <Text style={styles.heading}>{selectedVendor.store_name}</Text>
-                <Text style={styles.muted}>{selectedVendor.address || 'Menu'}</Text>
-                {items.map(item => <View key={item.id} style={styles.listCard}><View style={{flex:1}}><Text style={styles.cardTitle}>{item.name}</Text><Text style={styles.muted}>{item.description || item.category || 'Available now'}</Text></View><Text style={styles.price}>{money(item.price)}</Text></View>)}
-                {!items.length && <Text style={styles.empty}>No available menu items at this store right now.</Text>}
-              </>
-            ) : (
-              <>
-                <View style={styles.hero}><Text style={styles.heroEyebrow}>WELCOME TO ZENZORA</Text><Text style={styles.heroTitle}>What can we get for you?</Text><Text style={styles.heroBody}>Food, groceries, deliveries and rides in one place.</Text></View>
-                <Text style={styles.sectionTitle}>Stores near you</Text>
-                {vendors.map(vendor => <Pressable key={vendor.id} style={styles.storeCard} onPress={() => openVendor(vendor)}><View style={styles.storeAvatar}><Text style={styles.storeAvatarText}>{vendor.store_name?.slice(0,1)?.toUpperCase() || 'Z'}</Text></View><View style={{flex:1}}><Text style={styles.cardTitle}>{vendor.store_name}</Text><Text style={styles.muted}>{vendor.address || vendor.store_type || 'Store'}</Text></View><Text style={styles.chevron}>›</Text></Pressable>)}
-                {!vendors.length && <Text style={styles.empty}>Stores will appear here when they are available.</Text>}
-              </>
-            )}
-          </ScrollView>
-        )}
-        {tab === 'orders' && <ScrollView><Text style={styles.heading}>My orders</Text>{orders.map((o,i)=><View key={o.id || i} style={styles.listCard}><View style={{flex:1}}><Text style={styles.cardTitle}>Order {String(o.id || '').slice(0,8)}</Text><Text style={styles.muted}>{o.status || 'Status unavailable'}</Text></View><Text style={styles.price}>{money(o.total_amount || o.total || 0)}</Text></View>)}{!orders.length && <Text style={styles.empty}>Your food and delivery orders will appear here.</Text>}</ScrollView>}
-        {tab === 'rides' && <ScrollView><Text style={styles.heading}>My rides</Text>{rides.map((r,i)=><View key={r.id || i} style={styles.listCard}><View style={{flex:1}}><Text style={styles.cardTitle}>Ride {String(r.id || '').slice(0,8)}</Text><Text style={styles.muted}>{r.status || 'Status unavailable'}</Text></View><Text style={styles.price}>{money(r.total_fare || r.fare || 0)}</Text></View>)}{!rides.length && <Text style={styles.empty}>Your ride bookings will appear here.</Text>}</ScrollView>}
-        {tab === 'profile' && <View><Text style={styles.heading}>Your account</Text><Text style={styles.muted}>{session.user.email}</Text><View style={styles.listCard}><Text style={styles.cardTitle}>Current location</Text><Text style={styles.muted}>{locationText}</Text></View><Pressable style={styles.secondary} onPress={getCurrentLocation}><Text style={styles.secondaryText}>Use my current location</Text></Pressable><Pressable style={styles.signOut} onPress={signOut}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>}
-      </View>
-      <View style={styles.tabbar}>
-        {(['home','orders','rides','profile'] as Tab[]).map(t=><Pressable key={t} onPress={() => {setTab(t);setSelectedVendor(null);}} style={styles.tab}><Text style={[styles.tabIcon,tab===t&&styles.tabActive]}>{t==='home'?'⌂':t==='orders'?'▤':t==='rides'?'↗':'●'}</Text><Text style={[styles.tabLabel,tab===t&&styles.tabActive]}>{t==='home'?'Home':t==='orders'?'Orders':t==='rides'?'Rides':'Profile'}</Text></Pressable>)}
-      </View>
-    </SafeAreaView>
-  );
+ const tabButton=(id:Tab,label:string,icon:string)=><Pressable key={id} onPress={()=>{setTab(id);setSelectedVendor(null);}} style={[s.navItem,tab===id&&s.navSelected]}><Text style={[s.navIcon,tab===id&&s.orange]}>{icon}</Text><Text style={[s.navText,tab===id&&s.orange]}>{label}</Text></Pressable>;
+ const searchResults=(list:any[],which:any)=>list.map((p:any,i:number)=><Pressable key={i} style={s.result} onPress={()=>selectPlace(p,which)}><Text style={s.cardTitle}>{p.label}</Text><Text style={s.muted}>{p.lat.toFixed(5)}, {p.lng.toFixed(5)}</Text></Pressable>);
+ return <SafeAreaView style={s.safe}><StatusBar barStyle="dark-content" backgroundColor="#fff"/><View style={s.top}><Pressable onPress={()=>setTab('home')}><Text style={s.brandSmall}>ZENZORA</Text><Text style={s.tag}>Everything, delivered.</Text></Pressable><Pressable style={s.cartChip} onPress={()=>setTab('food')}><Text style={s.cartChipText}>Basket · {cartCount}</Text></Pressable></View>
+ <ScrollView style={s.body} contentContainerStyle={{paddingBottom:25}}>
+ {notice!==''&&<Pressable style={s.notice} onPress={()=>setNotice('')}><Text style={s.noticeText}>{notice}</Text><Text style={s.link}>Dismiss</Text></Pressable>}
+ {tab==='home'&&<><View style={s.hero}><Text style={s.eyebrow}>WELCOME TO ZENZORA</Text><Text style={s.heroTitle}>Everything you need, closer to you.</Text><Text style={s.heroBody}>Food, groceries, everyday deliveries and rides — all in one place.</Text></View><View style={s.serviceGrid}><Service title="Food delivery" sub="Restaurants and meals" icon="🍲" onPress={()=>setTab('food')}/><Service title="Groceries" sub="Supermarkets and mini-marts" icon="🛒" onPress={()=>setTab('groceries')}/><Service title="Book a ride" sub="Car rides around your city" icon="🚘" onPress={()=>setTab('rides')}/><Service title="Send a package" sub="Door-to-door parcel delivery" icon="📦" onPress={()=>setTab('package')}/></View><Title>Stores near you</Title><Field label="Search stores" value={search} onChangeText={setSearch} placeholder="Restaurant, supermarket or mini-mart"/>{stores.map(v=><StoreCard key={v.id} vendor={v} onPress={()=>void openVendor(v)}/>)}{!stores.length&&<Empty text="No stores found. Try again later."/>}</>}
+ {(tab==='food'||tab==='groceries')&&<><Text style={s.eyebrow}>{tab==='food'?'GOOD FOOD, GOOD MOOD':'EVERYDAY MADE EASY'}</Text><Title>{selectedVendor?.store_name|| (tab==='food'?'Restaurants':'Supermarkets & mini-marts')}</Title>{selectedVendor&&<Pressable onPress={()=>setSelectedVendor(null)}><Text style={s.link}>← All stores</Text></Pressable>}{!selectedVendor?<>{vendors.filter(v=>tab==='food'?['restaurant','food'].includes(String(v.store_type).toLowerCase()):!['restaurant','food'].includes(String(v.store_type).toLowerCase())).map(v=><StoreCard key={v.id} vendor={v} onPress={()=>void openVendor(v)}/>)}</>:<><Field label="Search menu or products" value={search} onChangeText={setSearch} placeholder="Search meals, groceries and products"/>{storeItems.map(item=><View key={item.id} style={s.product}>{item.image_url?<Image source={{uri:item.image_url}} style={s.productImage}/>:<View style={s.productPlaceholder}><Text style={{fontSize:24}}>🍽️</Text></View>}<View style={{flex:1}}><Text style={s.cardTitle}>{item.name}</Text><Text style={s.muted}>{item.description||item.category}</Text><Text style={s.price}>{money(item.price)}</Text></View><Pressable style={s.add} onPress={()=>addItem(item)}><Text style={s.addText}>＋ Add</Text></Pressable></View>)}{!storeItems.length&&<Empty text="No available products at this store right now."/>}</>}
+ {cart.length>0&&<View style={s.panel}><Title>Your basket ({cartCount})</Title>{cart.map(l=><View key={l.item.id} style={s.cartLine}><Text style={[s.cardTitle,{flex:1}]}>{l.item.name}</Text><Pressable onPress={()=>qty(l.item.id,-1)}><Text style={s.qty}>−</Text></Pressable><Text>{l.qty}</Text><Pressable onPress={()=>qty(l.item.id,1)}><Text style={s.qty}>＋</Text></Pressable><Text style={s.price}>{money(l.qty*l.item.price)}</Text></View>)}<Field label="Find delivery address" value={deliverySearch} onChangeText={setDeliverySearch} placeholder="Street, estate, area or landmark"/><Action title="Search address" onPress={()=>searchPlaces(deliverySearch,'delivery')} secondary/><Action title="Use my current GPS location" onPress={()=>locate(setDeliveryPoint,setDeliveryAddress)} secondary/>{searchResults(deliveryResults,'delivery')}{deliveryPoint&&<Text style={s.success}>Delivery point selected: {deliveryPoint.label}</Text>}<Field label="Delivery address" value={deliveryAddress} onChangeText={setDeliveryAddress} placeholder="House number, street and landmark"/><Action title="Calculate delivery fee" onPress={quoteDelivery} secondary busy={busy}/>{deliveryQuote&&<Text style={s.success}>Route {Number(deliveryQuote.distance_km).toFixed(2)} km · Delivery {money(Number(deliveryQuote.delivery_fee))}</Text>}<Field label="Delivery instructions (optional)" value={notes} onChangeText={setNotes} placeholder="Landmark or rider instructions"/><Field label="Promo code (optional)" value={promo} onChangeText={setPromo} placeholder="Enter promo code"/><Text style={s.muted}>Payment method</Text><Choice value={payment} options={[['pay_on_delivery','Cash on delivery'],['paystack','Pay online with Paystack'],['wallet','Zenzora Wallet']]} onChange={setPayment}/><View style={s.total}><Text>Items</Text><Text>{money(cartTotal)}</Text></View><View style={s.total}><Text>Delivery</Text><Text>{money(Number(deliveryQuote?.delivery_fee||0))}</Text></View><View style={s.total}><Text style={s.cardTitle}>Estimated total</Text><Text style={s.price}>{money(deliveryTotal)}</Text></View><Action title={'Place order · '+money(deliveryTotal)} onPress={checkout} busy={busy} disabled={!deliveryQuote||!deliveryPoint}/></View>}</>}
+ {tab==='rides'&&<><Text style={s.eyebrow}>MOVE WITH ZENZORA</Text><Title>Book a car ride</Title><Text style={s.muted}>Search for pickup and destination, then check your fare before booking.</Text><Field label="Pickup location" value={pickup} onChangeText={v=>{setPickup(v);setRideQuote(null);}} placeholder="Pickup address"/><Action title="Search pickup" onPress={()=>searchPlaces(pickup,'pickup')} secondary/>{searchResults(pickupResults,'pickup')}<Action title="Use current location as pickup" onPress={()=>locate(setPickupPoint,setPickup)} secondary/><Field label="Destination" value={destination} onChangeText={v=>{setDestination(v);setRideQuote(null);}} placeholder="Where are you going?"/><Action title="Search destination" onPress={()=>searchPlaces(destination,'destination')} secondary/>{searchResults(destinationResults,'destination')}<Field label="Passengers (1–4)" value={passengers} onChangeText={setPassengers} keyboardType="number-pad"/><Action title="Calculate ride fare" onPress={quoteRide} secondary busy={busy}/>{rideQuote&&<View style={s.panel}><Text style={s.cardTitle}>Estimated fare</Text><Text style={s.bigPrice}>{money(Number(rideQuote.estimated_fare))}</Text><Text style={s.muted}>{Number(rideQuote.distance_km).toFixed(2)} km · {rideQuote.estimated_duration_minutes} minutes</Text><Text style={s.muted}>Base {money(Number(rideQuote.base_fare||2000))} · Distance {money(Number(rideQuote.distance_charge||0))} · Time {money(Number(rideQuote.time_charge||0))}</Text><Choice value={ridePayment} options={[['cash','Cash after ride'],['paystack','Paystack'],['wallet','Wallet']]} onChange={setRidePayment}/><Action title="Request this ride" onPress={bookRide} busy={busy}/></View>}</>}
+ {tab==='package'&&<><Text style={s.eyebrow}>ZENZORA COURIER</Text><Title>Send a package</Title><Text style={s.muted}>Door-to-door motorcycle parcel delivery. Maximum weight 15 kg. Prohibited items cannot be transported.</Text><Field label="Recipient full name" value={packageRecipient} onChangeText={setPackageRecipient} placeholder="Recipient name"/><Field label="Recipient phone" value={packagePhone} onChangeText={setPackagePhone} placeholder="+234…" keyboardType="phone-pad"/><Field label="Pickup address" value={packagePickup} onChangeText={setPackagePickup} placeholder="Pickup street or landmark"/><Action title="Search pickup" onPress={()=>searchPlaces(packagePickup,'packagePickup')} secondary/>{searchResults(deliveryResults,'packagePickup')}<Action title="Use current location as pickup" onPress={()=>locate(setPackagePickupPoint,setPackagePickup)} secondary/><Field label="Drop-off address" value={packageDropoff} onChangeText={setPackageDropoff} placeholder="Recipient address"/><Action title="Search drop-off" onPress={()=>searchPlaces(packageDropoff,'packageDropoff')} secondary/>{searchResults(destinationResults,'packageDropoff')}<Field label="Package weight (kg)" value={packageWeight} onChangeText={setPackageWeight} keyboardType="decimal-pad"/><Field label="Package description" value={packageDescription} onChangeText={setPackageDescription} placeholder="Describe the sealed parcel"/><Field label="Declared contents" value={packageContents} onChangeText={setPackageContents} placeholder="What is inside?"/><Action title={packagePhoto?'Parcel photo selected ✓':'Upload parcel photo'} onPress={pickPackagePhoto} secondary/>{packagePhoto&&<Image source={{uri:packagePhoto.uri}} style={s.packageImage}/>}<CheckRow text="I confirm the package is safe and accurately declared." value={packageSafe} onChange={setPackageSafe}/><CheckRow text="I confirm it contains no prohibited items." value={packageProhibited} onChange={setPackageProhibited}/><Action title="Request package delivery" onPress={createPackage} busy={busy}/></>}
+ {tab==='orders'&&<><Title>My activity</Title><Text style={s.section}>Food and grocery orders</Text>{orders.map(o=><View key={o.id} style={s.panel}><Text style={s.cardTitle}>Order {o.order_number||String(o.id).slice(0,8)}</Text><Text style={s.muted}>{safeStatus(o.status)} · {new Date(o.created_at).toLocaleString()}</Text><Text>{o.delivery_address}</Text><Text style={s.price}>{money(Number(o.total)-Number(o.discount_amount||0)+Number(o.delivery_fee||0))}</Text>{Array.isArray(o.items)&&o.items.map((x:any,i:number)=><Text key={i} style={s.muted}>{x.name} × {x.quantity}</Text>)}</View>)}{!orders.length&&<Empty text="Your orders will appear here."/>}<Text style={s.section}>Ride requests</Text>{rides.map(r=><View key={r.id} style={s.panel}><Text style={s.cardTitle}>{r.pickup_address} → {r.destination_address}</Text><Text style={s.muted}>{safeStatus(r.status)} · {new Date(r.created_at).toLocaleString()}</Text><Text style={s.price}>{money(Number(r.estimated_fare))}</Text>{r.status==='SEARCHING'&&<Action title="Cancel ride" onPress={async()=>{const {error}=await supabase!.from('ride_requests').update({status:'CANCELLED'}).eq('id',r.id).eq('customer_user_id',session.user.id).eq('status','SEARCHING');if(error)Alert.alert('Cancel ride',error.message);else await loadData(session.user);}} secondary/>}</View>)}{!rides.length&&<Empty text="Your rides will appear here."/>}</>}
+ {tab==='wallet'&&<><Text style={s.eyebrow}>YOUR MONEY, SECURELY</Text><Title>Zenzora Wallet</Title><View style={s.wallet}><Text style={s.muted}>Available balance</Text><Text style={s.walletBalance}>{money(wallet)}</Text></View><Field label="Top-up amount (₦500–₦500,000)" value={topup} onChangeText={setTopup} keyboardType="number-pad"/><Action title="Add money securely with Paystack" onPress={topUp} busy={busy}/><Title>Wallet history</Title>{transactions.map(t=><View key={t.id} style={s.listRow}><Text style={{flex:1}}>{t.description||t.transaction_type}</Text><Text style={s.price}>{money(t.amount)}</Text></View>)}</>}
+ {tab==='profile'&&<><Title>My profile</Title><Field label="Full name" value={profile.full_name} onChangeText={v=>setProfile({...profile,full_name:v})}/><Field label="Email" value={profile.email} onChangeText={()=>{}} editable={false}/><Field label="Phone number" value={profile.phone} onChangeText={v=>setProfile({...profile,phone:v})} placeholder="+234…" keyboardType="phone-pad"/><Action title="Save profile" onPress={saveProfile} busy={busy}/><Action title="Request account deletion" onPress={requestDelete} secondary/><Action title="Sign out" onPress={signOut} secondary/></>}
+ </ScrollView><View style={s.nav}>{tabButton('home','Home','⌂')}{tabButton('food','Food','🍽')}{tabButton('groceries','Shop','🛒')}{tabButton('rides','Rides','🚘')}{tabButton('orders','Activity','▤')}{tabButton('wallet','Wallet','₦')}{tabButton('profile','Profile','●')}</View></SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
-  safe:{flex:1,backgroundColor:'#FFF'},center:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:'#FFF'},authWrap:{flex:1,justifyContent:'center',padding:26},brandMark:{width:58,height:58,borderRadius:18,backgroundColor:orange,alignItems:'center',justifyContent:'center',marginBottom:12},brandO:{fontSize:34,fontWeight:'900',color:'#FFF'},brand:{fontSize:27,fontWeight:'900',letterSpacing:2,color:'#171717'},brandSmall:{fontSize:19,fontWeight:'900',letterSpacing:1.4,color:'#171717'},tagline:{fontSize:14,color:'#777',marginBottom:38},topSub:{fontSize:11,color:'#888',marginTop:2},heading:{fontSize:25,fontWeight:'800',color:'#171717',marginTop:18,marginBottom:6},muted:{fontSize:13,color:'#777',lineHeight:19},input:{height:54,borderWidth:1,borderColor:'#E9E9E9',borderRadius:13,paddingHorizontal:15,fontSize:15,marginTop:14,color:'#222',backgroundColor:'#FFF'},primary:{height:54,backgroundColor:orange,borderRadius:13,alignItems:'center',justifyContent:'center',marginTop:20},primaryText:{color:'#FFF',fontWeight:'800',fontSize:16},disabled:{opacity:.6},googleButton:{height:52,borderWidth:1,borderColor:'#E5E5E5',borderRadius:13,alignItems:'center',justifyContent:'center',marginTop:12},googleText:{fontWeight:'700',color:'#222',fontSize:15},switchAuth:{alignItems:'center',marginTop:24},switchText:{color:orange,fontWeight:'700'},warning:{color:'#A15B00',fontSize:12,marginTop:20},topbar:{paddingHorizontal:20,paddingVertical:13,borderBottomWidth:1,borderColor:'#F0F0F0',flexDirection:'row',alignItems:'center',justifyContent:'space-between'},locationChip:{maxWidth:165,flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'#FFF5ED',paddingHorizontal:11,paddingVertical:9,borderRadius:22},locationIcon:{fontSize:18,color:orange},locationLabel:{fontSize:12,color:'#9A4B13',fontWeight:'700'},content:{flex:1,paddingHorizontal:18,paddingTop:12},hero:{backgroundColor:'#FFF1E7',borderRadius:20,padding:22,marginBottom:22},heroEyebrow:{fontSize:10,fontWeight:'900',letterSpacing:1.2,color:'#B95817'},heroTitle:{fontSize:25,fontWeight:'900',color:'#24201D',marginTop:9},heroBody:{fontSize:13,color:'#765E4E',marginTop:8},sectionTitle:{fontSize:18,fontWeight:'800',color:'#222',marginBottom:12},storeCard:{flexDirection:'row',alignItems:'center',gap:12,padding:14,borderWidth:1,borderColor:'#F0F0F0',borderRadius:15,marginBottom:10},storeAvatar:{width:48,height:48,borderRadius:14,backgroundColor:'#FFF1E7',alignItems:'center',justifyContent:'center'},storeAvatarText:{fontSize:20,fontWeight:'900',color:orange},cardTitle:{fontSize:15,fontWeight:'800',color:'#222'},chevron:{fontSize:25,color:orange},listCard:{flexDirection:'row',alignItems:'center',padding:15,borderWidth:1,borderColor:'#EEE',borderRadius:14,marginTop:10,gap:10},price:{fontSize:14,fontWeight:'800',color:orange},empty:{textAlign:'center',color:'#888',padding:25,lineHeight:21},back:{fontSize:15,color:orange,fontWeight:'800',marginTop:4},tabbar:{height:65,borderTopWidth:1,borderColor:'#EEE',flexDirection:'row',alignItems:'center',justifyContent:'space-around'},tab:{alignItems:'center',justifyContent:'center',flex:1,gap:3},tabIcon:{fontSize:20,color:'#999'},tabLabel:{fontSize:11,color:'#888',fontWeight:'600'},tabActive:{color:orange,fontWeight:'900'},secondary:{marginTop:20,borderWidth:1,borderColor:orange,padding:15,borderRadius:12,alignItems:'center'},secondaryText:{color:orange,fontWeight:'800'},signOut:{marginTop:14,backgroundColor:'#FFF0EF',padding:15,borderRadius:12,alignItems:'center'},signOutText:{color:'#C13D35',fontWeight:'800'}}
-);
+function Field({label,value,onChangeText,placeholder,keyboardType,secureTextEntry,editable=true}:any){return <View style={s.field}><Text style={s.fieldLabel}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder||label} placeholderTextColor="#8B9299" keyboardType={keyboardType} secureTextEntry={secureTextEntry} editable={editable} autoCapitalize={keyboardType==='email-address'?'none':'sentences'} style={s.input}/></View>}
+function Action({title,onPress,secondary=false,busy=false,disabled=false}:any){return <Pressable onPress={onPress} disabled={busy||disabled} style={[s.action,secondary&&s.secondaryAction,(busy||disabled)&&{opacity:.55}]}>{busy?<ActivityIndicator color={secondary?ORANGE:'#fff'}/>:<Text style={[s.actionText,secondary&&s.secondaryText]}>{title}</Text>}</Pressable>}
+function Service({title,sub,icon,onPress}:any){return <Pressable onPress={onPress} style={s.service}><Text style={s.serviceIcon}>{icon}</Text><Text style={s.cardTitle}>{title}</Text><Text style={s.muted}>{sub}</Text></Pressable>}
+function StoreCard({vendor,onPress}:any){const open=vendor.is_open&&vendor.accepting_orders;return <Pressable onPress={onPress} style={s.store}>{vendor.store_logo_url?<Image source={{uri:vendor.store_logo_url}} style={s.storeLogo}/>:<View style={s.storeIcon}><Text style={s.storeInitial}>{String(vendor.store_name||'Z').slice(0,1).toUpperCase()}</Text></View>}<View style={{flex:1}}><Text style={s.cardTitle}>{vendor.store_name}</Text><Text style={s.muted}>{vendor.address}</Text><Text style={{fontSize:11,color:open?GREEN:'#B45309',fontWeight:'800'}}>{open?'Accepting orders':'Currently unavailable'} · {vendor.store_type}</Text></View><Text style={s.arrow}>›</Text></Pressable>}
+function Title({children}:any){return <Text style={s.heading}>{children}</Text>}
+function Empty({text}:any){return <Text style={s.empty}>{text}</Text>}
+function Choice({value,options,onChange}:any){return <View style={s.choices}>{options.map(([v,l]:any)=><Pressable key={v} onPress={()=>onChange(v)} style={[s.choice,value===v&&s.choiceActive]}><Text style={[s.choiceText,value===v&&s.choiceTextActive]}>{l}</Text></Pressable>)}</View>}
+function CheckRow({text,value,onChange}:any){return <Pressable onPress={()=>onChange(!value)} style={s.checkRow}><Text style={{fontSize:18}}>{value?'☑':'□'}</Text><Text style={s.muted}>{text}</Text></Pressable>}
+const s=StyleSheet.create({
+ safe:{flex:1,backgroundColor:'#fff'},center:{flex:1,alignItems:'center',justifyContent:'center',padding:24,gap:12},auth:{flex:1,justifyContent:'center',padding:24},logo:{width:58,height:58,borderRadius:18,backgroundColor:ORANGE,alignItems:'center',justifyContent:'center',marginBottom:12},logoText:{fontSize:34,color:'#fff',fontWeight:'900'},brand:{fontSize:27,fontWeight:'900',letterSpacing:2,color:'#171717'},brandSmall:{fontSize:19,fontWeight:'900',letterSpacing:1.4,color:'#171717'},tag:{fontSize:13,color:'#777',marginTop:3,marginBottom:24},heading:{fontSize:22,fontWeight:'900',color:'#202020',marginTop:16,marginBottom:10},muted:{fontSize:13,color:'#68717A',lineHeight:19},field:{marginTop:12},fieldLabel:{fontSize:12,fontWeight:'800',color:'#454B52',marginBottom:6},input:{minHeight:48,borderWidth:1,borderColor:'#E2E6EA',borderRadius:12,paddingHorizontal:13,color:'#202020',fontSize:14,backgroundColor:'#fff'},action:{minHeight:49,borderRadius:13,backgroundColor:ORANGE,alignItems:'center',justifyContent:'center',paddingHorizontal:14,marginTop:12},actionText:{color:'#fff',fontSize:14,fontWeight:'900'},secondaryAction:{backgroundColor:'#FFF5ED',borderWidth:1,borderColor:'#F7C8A7'},secondaryText:{color:'#A94D12'},switch:{alignItems:'center',marginTop:22,padding:10},link:{color:ORANGE,fontWeight:'800'},top:{paddingHorizontal:18,paddingVertical:12,borderBottomWidth:1,borderColor:'#F0F0F0',flexDirection:'row',alignItems:'center',justifyContent:'space-between'},cartChip:{paddingHorizontal:13,paddingVertical:9,borderRadius:22,backgroundColor:'#FFF1E7'},cartChipText:{color:'#A94D12',fontWeight:'900'},body:{flex:1,paddingHorizontal:16},hero:{backgroundColor:'#FFF1E7',borderRadius:20,padding:21,marginTop:16,marginBottom:17},eyebrow:{fontSize:10,fontWeight:'900',letterSpacing:1.3,color:'#B65A1B',marginTop:15},heroTitle:{fontSize:25,fontWeight:'900',color:'#201D1B',marginTop:9},heroBody:{fontSize:13,color:'#765E4E',lineHeight:19,marginTop:8},serviceGrid:{flexDirection:'row',flexWrap:'wrap',gap:10,marginBottom:22},service:{width:'48%',minHeight:122,borderRadius:16,borderWidth:1,borderColor:'#EDEFF1',padding:13,justifyContent:'center'},serviceIcon:{fontSize:25,marginBottom:7},cardTitle:{fontSize:14,fontWeight:'900',color:'#242424'},store:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderWidth:1,borderColor:'#ECEFF1',borderRadius:15,marginTop:10},storeLogo:{width:50,height:50,borderRadius:13},storeIcon:{width:50,height:50,borderRadius:14,backgroundColor:'#FFF1E7',alignItems:'center',justifyContent:'center'},storeInitial:{fontSize:21,fontWeight:'900',color:ORANGE},arrow:{fontSize:25,color:ORANGE},heading:{fontSize:21,fontWeight:'900',color:'#202020',marginTop:18,marginBottom:9},product:{flexDirection:'row',alignItems:'center',gap:10,padding:11,borderWidth:1,borderColor:'#ECEFF1',borderRadius:14,marginTop:10},productImage:{width:68,height:68,borderRadius:12},productPlaceholder:{width:68,height:68,borderRadius:12,backgroundColor:'#FFF4EC',alignItems:'center',justifyContent:'center'},price:{color:ORANGE,fontSize:14,fontWeight:'900',marginTop:5},add:{backgroundColor:ORANGE,paddingHorizontal:11,paddingVertical:9,borderRadius:10},addText:{color:'#fff',fontWeight:'900',fontSize:12},panel:{borderWidth:1,borderColor:'#E8ECEF',borderRadius:16,padding:14,marginTop:16,marginBottom:14},cartLine:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:9,borderBottomWidth:1,borderColor:'#F1F2F3'},qty:{fontSize:22,color:ORANGE,fontWeight:'900',paddingHorizontal:4},total:{flexDirection:'row',justifyContent:'space-between',paddingVertical:8},success:{fontSize:12,color:GREEN,fontWeight:'800',marginTop:8},result:{padding:11,borderRadius:11,backgroundColor:'#F4F7F5',marginTop:7},choices:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:9},choice:{padding:9,borderWidth:1,borderColor:'#E3E7EA',borderRadius:10},choiceActive:{borderColor:ORANGE,backgroundColor:'#FFF3EA'},choiceText:{fontSize:12,color:'#525A61',fontWeight:'700'},choiceTextActive:{color:'#A94D12'},bigPrice:{fontSize:26,fontWeight:'900',color:ORANGE,marginTop:6},section:{fontSize:15,fontWeight:'900',color:'#252525',marginTop:20},empty:{color:'#777',textAlign:'center',padding:25,lineHeight:20},wallet:{backgroundColor:'#153C2B',borderRadius:18,padding:20,marginTop:12},walletBalance:{fontSize:29,fontWeight:'900',color:'#fff',marginTop:6},listRow:{flexDirection:'row',justifyContent:'space-between',paddingVertical:12,borderBottomWidth:1,borderColor:'#EEE'},packageImage:{width:120,height:120,borderRadius:14,marginTop:10},checkRow:{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:9},nav:{flexDirection:'row',borderTopWidth:1,borderColor:'#EDEFF1',paddingVertical:5,backgroundColor:'#fff'},navItem:{flex:1,alignItems:'center',paddingVertical:5},navSelected:{backgroundColor:'#FFF6F0',borderRadius:10},navIcon:{fontSize:15,color:'#777'},navText:{fontSize:9,color:'#777',fontWeight:'700'},orange:{color:ORANGE},notice:{padding:11,backgroundColor:'#FFF7E8',borderRadius:10,marginTop:10},noticeText:{fontSize:12,color:'#75501A'},cartChipText:{color:'#A94D12',fontWeight:'900'}
+});
