@@ -24,7 +24,12 @@
           "locationWhenInUsePermission": "ZENZORA uses your location to set delivery pickup points, calculate delivery fees and help drivers find you."
         }
       ],
-      "@react-native-google-signin/google-signin"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ZENZORA needs access to your photos so you can upload a picture of a parcel for delivery."
+        }
+      ]
     ],
     "extra": {
       "eas": {
