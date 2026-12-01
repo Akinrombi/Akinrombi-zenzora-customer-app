@@ -24,21 +24,32 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/rest/") || url.pathname.startsWith("/functions/") || url.pathname.startsWith("/auth/")) return;
 
+  // Never cache dynamic navigation responses: OAuth codes, payment references and
+  // other query-string values must not be stored in the offline cache.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const shell = await caches.match("/");
+        return shell || new Response("You are offline. Reconnect to use ZENZORA services.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
+      })
+    );
+    return;
+  }
+
+  if (!["script", "style", "image", "font"].includes(request.destination)) return;
   event.respondWith(
     fetch(request).then((response) => {
-      if (response.ok && (request.mode === "navigate" || request.destination === "script" || request.destination === "style" || request.destination === "image" || request.destination === "font")) {
+      if (response.ok) {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
       }
       return response;
     }).catch(async () => {
       const cached = await caches.match(request);
-      if (cached) return cached;
-      if (request.mode === "navigate") {
-        const shell = await caches.match("/");
-        if (shell) return shell;
-      }
-      return new Response("You are offline. Reconnect to use ZENZORA services.", {
+      return cached || new Response("Offline resource unavailable.", {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8" }
       });
