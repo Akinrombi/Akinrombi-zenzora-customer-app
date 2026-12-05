@@ -9,7 +9,7 @@ type MenuItem={id:string;vendor_id:string;name:string;category:string;price:numb
 type CartLine={item:MenuItem;qty:number};
 type CustomerProfile={full_name:string;email:string;phone:string};
 type RiderLocation={id:string;lat:number|null;lng:number|null;location_updated_at:string|null;vehicle_type?:string|null;vehicle_number?:string|null};
-type Tab='home'|'food'|'groceries'|'rides'|'orders'|'wallet'|'notifications'|'profile'|'extras';
+type Tab='home'|'food'|'groceries'|'rides'|'orders'|'refunds'|'wallet'|'notifications'|'profile'|'extras';
 
 const money=(v:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(v||0));
 const readable=(s:string)=>s.toLowerCase().replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
