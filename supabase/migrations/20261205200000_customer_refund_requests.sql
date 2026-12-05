@@ -21,7 +21,6 @@ create table if not exists public.customer_refund_requests (
 alter table public.customer_refund_requests enable row level security;
 revoke all on public.customer_refund_requests from authenticated, anon;
 grant select on public.customer_refund_requests to authenticated;
-grant update(status,admin_note,processed_by,processed_at,updated_at,provider_refund_reference) on public.customer_refund_requests to authenticated;
 drop policy if exists "Customers read own refund requests" on public.customer_refund_requests;
 create policy "Customers read own refund requests" on public.customer_refund_requests for select to authenticated using(customer_id=(select auth.uid()) or (select public.quickeats_is_admin()));
 drop policy if exists "Admins update customer refund requests" on public.customer_refund_requests;
