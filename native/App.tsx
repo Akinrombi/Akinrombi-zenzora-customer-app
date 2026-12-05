@@ -88,7 +88,7 @@ export default function App(){
  const tabButton=(id:Tab,label:string,icon:string)=><Pressable key={id} onPress={()=>{setTab(id);setSelectedVendor(null);}} style={[s.navItem,tab===id&&s.navSelected]}><Text style={[s.navIcon,tab===id&&s.orange]}>{icon}</Text><Text style={[s.navText,tab===id&&s.orange]}>{label}</Text></Pressable>;
  const searchResults=(list:any[],which:any)=>list.map((p:any,i:number)=><Pressable key={i} style={s.result} onPress={()=>selectPlace(p,which)}><Text style={s.cardTitle}>{p.label}</Text><Text style={s.muted}>{p.lat.toFixed(5)}, {p.lng.toFixed(5)}</Text></Pressable>);
  return <SafeAreaView style={s.safe}><StatusBar barStyle="dark-content" backgroundColor="#fff"/><View style={s.top}><Pressable onPress={()=>setTab('home')}><Text style={s.brandSmall}>ZENZORA</Text><Text style={s.tag}>Everything, delivered.</Text></Pressable><Pressable style={s.cartChip} onPress={()=>setTab('food')}><Text style={s.cartChipText}>Basket · {cartCount}</Text></Pressable></View>
- <ScrollView style={s.body} contentContainerStyle={{paddingBottom:120}}>
+ <ScrollView style={s.body} contentContainerStyle={{paddingBottom:140}}>
  {notice!==''&&<Pressable style={s.notice} onPress={()=>setNotice('')}><Text style={s.noticeText}>{notice}</Text><Text style={s.link}>Dismiss</Text></Pressable>}{pendingPayment&&<View style={s.panel}><Text style={s.cardTitle}>Payment opened in your browser</Text><Text style={s.muted}>After completing payment, return here and verify it. Reference: {pendingPayment.reference}</Text><Action title="I've completed payment — verify now" onPress={verifyPendingPayment} busy={busy}/></View>}
  {tab==='home'&&<View style={s.homeScreen}>
 <View style={s.homeGreeting}><View style={{flex:1}}><Text style={s.greetingTitle}>Hello, {profile.full_name?.trim().split(' ')[0]||'Femi'} 👋</Text><Text style={s.homeLocation}>⌖  {deliveryAddress||'Lekki, Lagos'}</Text></View><Pressable style={s.locationButton} onPress={()=>void locate(setDeliveryPoint,setDeliveryAddress)}><Text style={s.locationButtonText}>Change</Text></Pressable></View>
@@ -122,7 +122,7 @@ renderItem={({item}:any)=><Pressable android_ripple={{color:'#E8F5EF'}} style={s
 {t.payment_bank?<Text style={s.walletMeta}>Bank: {t.payment_bank}</Text>:null}
 <Field label="Amount (₦)" value={withdrawAmounts[t.id]||''} onChangeText={(v:string)=>setWithdrawAmounts(p=>({...p,[t.id]:v}))} placeholder="Enter refund amount" keyboardType="number-pad"/>
 <Field label="Reason" value={withdrawReasons[t.id]||''} onChangeText={(v:string)=>setWithdrawReasons(p=>({...p,[t.id]:v}))} placeholder="Why are you requesting this refund?"/>
-<Action title="Request refund" onPress={()=>requestTopupRefund(t)} busy={busy} style={{marginBottom:16}}/>
+<Action title="Request refund" onPress={()=>requestTopupRefund(t)} busy={busy} style={{marginBottom:24}}/>
 {walletRefundHistory.filter((x:any)=>x.topup_id===t.id).map((x:any)=><View key={x.refund_reference} style={s.refundHistoryRow}><Text style={s.walletMeta}>Previous request · {money(Number(x.amount||0))}</Text><Text style={s.statusBadge}>{safeStatus(x.status)}</Text></View>)}
 </View>):<View style={s.walletEmpty}><Text style={s.homeEmptyIcon}>↩</Text><Text style={s.homeEmptyTitle}>No refundable top-ups found</Text><Text style={s.muted}>If you recently added money, refresh and check again.</Text><Pressable style={s.homeBrowseButton} onPress={()=>void refreshWalletRefundOptions()}><Text style={s.homeBrowseText}>Refresh refund options</Text></Pressable></View>}
 <Text style={s.walletSectionTitle}>Wallet history</Text>
