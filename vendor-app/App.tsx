@@ -42,10 +42,10 @@ export default function App(){
   if(!vendorRow)throw new Error('No vendor store is linked to this account. Contact Zenzora support to link your vendor profile.');
   setVendor(vendorRow);setStoreName(vendorRow.store_name||'');setPhone(vendorRow.phone||'');setAddress(vendorRow.address||'');
   const [o,m,w,t]=await Promise.all([
-   supabase.from('orders').select('*').eq('vendor_id',vRes.data.id).order('created_at',{ascending:false}).limit(100),
-   supabase.from('menu_items').select('*').eq('vendor_id',vRes.data.id).order('created_at',{ascending:false}),
-   supabase.from('vendor_wallets').select('*').eq('vendor_id',vRes.data.id).maybeSingle(),
-   supabase.from('vendor_transactions').select('*').eq('vendor_id',vRes.data.id).order('created_at',{ascending:false}).limit(30)
+   supabase.from('orders').select('*').eq('vendor_id',vendorRow.id).order('created_at',{ascending:false}).limit(100),
+   supabase.from('menu_items').select('*').eq('vendor_id',vendorRow.id).order('created_at',{ascending:false}),
+   supabase.from('vendor_wallets').select('*').eq('vendor_id',vendorRow.id).maybeSingle(),
+   supabase.from('vendor_transactions').select('*').eq('vendor_id',vendorRow.id).order('created_at',{ascending:false}).limit(30)
   ]);
   if(o.error)throw o.error;if(m.error)throw m.error;if(w.error)throw w.error;if(t.error)throw t.error;
   const fresh=o.data||[];
