@@ -33,6 +33,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Diagnose Android native module metadata
+        run: npx expo-modules-autolinking resolve --platform android
       - name: Build Vendor APK
         run: |
           cd android
