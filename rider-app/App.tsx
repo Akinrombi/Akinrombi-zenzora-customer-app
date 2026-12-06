@@ -20,7 +20,8 @@ export default function App(){
  const load=useCallback(async(uid?:string)=>{if(!supabase||!uid)return;
   const [p,r]=await Promise.all([supabase.from('profiles').select('*').eq('id',uid).maybeSingle(),supabase.from('riders').select('*').eq('user_id',uid).maybeSingle()]);
   if(p.error)throw p.error;if(r.error)throw r.error;P(p.data);R(r.data);
-  N(p.data?.name||'');PH(p.data?.phone||'');V(r.data?.vehicle_type||'motorbike');PL(r.data?.vehicle_number||'');DOB(r.data?.date_of_birth||'');HA(r.data?.residential_address||'');EMN(r.data?.emergency_contact_name||'');EMP(r.data?.emergency_contact_phone||'');PPP(r.data?.profile_photo_path||'');MODE(r.data?.active_service_mode||'delivery');
+  if(r.data){const [pay,docs]=await Promise.all([supabase.from('rider_payout_details').select('*').eq('rider_id',r.data.id).maybeSingle(),supabase.from('rider_documents').select('document_type,storage_path,review_status').eq('rider_id',r.data.id)]);if(pay.error)throw pay.error;if(docs.error)throw docs.error;BN(pay.data?.bank_name||'');AN(pay.data?.account_name||'');ACN(pay.data?.account_number||'');DP(Object.fromEntries((docs.data||[]).map((d:any)=>[d.document_type,d.storage_path])));}
+  N(p.data?.name||'');PH(p.data?.phone||'');V(r.data?.vehicle_type||'motorbike');PL(r.data?.vehicle_number||'');DOB(r.data?.date_of_birth||'');HA(r.data?.residential_address||'');EMN(r.data?.emergency_contact_name||'');EMP(r.data?.emergency_contact_phone||'');PPP(r.data?.profile_photo_path||'');TA(!!r.data?.terms_accepted_at);MODE(r.data?.active_service_mode||'delivery');
   if(!r.data||r.data.approval_status!=='approved'){A([]);AC([]);D([]);RJ([]);AR(null);return;}
   const [a,b,d,w,e]=await Promise.all([
    supabase.from('orders').select('*,vendors(store_name,address,phone,store_logo_url)').in('status',AVAILABLE).is('rider_id',null).order('created_at',{ascending:false}).limit(50),
@@ -74,13 +75,14 @@ export default function App(){
   try{
    const {error:pError}=await supabase.from('profiles').update({name:name.trim(),phone:phone.trim()}).eq('id',session.user.id);
    if(pError)throw pError;
-   const {error:rError}=await supabase.from('riders').update({date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),vehicle_number:plate.trim()}).eq('id',rider.id).eq('user_id',session.user.id);
+   const {error:rError}=await supabase.from('riders').update({date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),vehicle_number:plate.trim(),terms_accepted_at:termsAccepted?new Date().toISOString():null,terms_version:termsAccepted?'ZENZORA-RIDER-2026-01':null}).eq('id',rider.id).eq('user_id',session.user.id);
    if(rError)throw rError;
    const {error:bError}=await supabase.from('rider_payout_details').upsert({rider_id:rider.id,bank_name:bankName.trim(),account_name:accountName.trim(),account_number:accountNumber.trim()},{onConflict:'rider_id'});
    if(bError)throw bError;
    await load(session.user.id);
    Alert.alert('Details saved','Your personal and payout details are saved securely.');
-  }catch(e:any){Alert.alert('Could not save details',e.message||'Please try again.');}
+   return true;
+  }catch(e:any){Alert.alert('Could not save details',e.message||'Please try again.');return false;}
   finally{AB(false);}
  };
  const submitRiderApplication=async()=>{
@@ -90,6 +92,7 @@ export default function App(){
   if(missing.length){Alert.alert('Documents missing','Upload every required document before submitting.');return;}
   if(!profilePhotoPath&&!rider.profile_photo_path){Alert.alert('Profile photo required','Upload a clear photo of yourself.');return;}
   if(!termsAccepted){Alert.alert('Terms required','Please read and accept the rider safety and delivery terms.');return;}
+  if(!await saveRiderDetails())return;
   AB(true);
   try{
    const documents=required.map(document_type=>({document_type,storage_path:documentPaths[document_type]}));
