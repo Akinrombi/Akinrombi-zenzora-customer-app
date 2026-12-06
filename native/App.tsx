@@ -25,7 +25,7 @@ const PHOTO={
  drinks:'https://images.unsplash.com/photo-1532634896-26909d0d4b18?auto=format&fit=crop&w=800&q=80',
  chicken:'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?auto=format&fit=crop&w=800&q=80',
  snack:'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80',
- beans:'https://images.unsplash.com/photo-1515543904379-3d757disp?auto=format&fit=crop&w=800&q=80',
+ beans:'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=800&q=80',
  rice:'https://images.unsplash.com/photo-1516684732162-798a0062be99?auto=format&fit=crop&w=800&q=80',
  soup:'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=800&q=80',
  delivery:'https://images.unsplash.com/photo-1526367790999-0150786686a2?auto=format&fit=crop&w=800&q=80',
@@ -120,7 +120,7 @@ export default function App(){
 </View>
 <View style={s.homeSectionHeader}><Text style={s.homeSectionTitle}>Popular Restaurants</Text><Pressable onPress={()=>setTab('food')}><Text style={s.homeSeeAll}>See all</Text></Pressable></View>
 <FlatList horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} data={stores.filter((v:any)=>['restaurant','food'].includes(String(v.store_type||'').toLowerCase())).filter((v:any)=>!search.trim()||String(v.store_name||'').toLowerCase().includes(search.toLowerCase()))} keyExtractor={(item:any)=>item.id} contentContainerStyle={s.restaurantList}
-ListEmptyComponent={<View style={s.homeEmpty}><Text style={s.homeEmptyIcon}>🍽️</Text><Text style={s.homeEmptyTitle}>Restaurants are on their way</Text><Text style={s.muted}>New local restaurants will appear here when available.</Text><Pressable style={s.homeBrowseButton} onPress={()=>setTab('food')}><Text style={s.homeBrowseText}>Browse food</Text></Pressable></View>}
+ListEmptyComponent={<View style={s.homeEmpty}><Image source={{uri:PHOTO.jollof}} style={s.emptyPhoto}/><Text style={s.homeEmptyTitle}>Restaurants are on their way</Text><Text style={s.muted}>New local restaurants will appear here when available.</Text><Pressable style={s.homeBrowseButton} onPress={()=>setTab('food')}><Text style={s.homeBrowseText}>Browse food</Text></Pressable></View>}
 renderItem={({item}:any)=><Pressable android_ripple={{color:'#E8F5EF'}} style={s.restaurantCard} onPress={()=>void openVendor(item)}><Image source={{uri:storePhoto(item)}} style={s.restaurantImage}/><View style={s.restaurantInfo}><Text style={s.restaurantName} numberOfLines={1}>{item.store_name}</Text><Text style={s.restaurantAddress} numberOfLines={1}>{item.address||item.store_type||'Restaurant'}</Text><Text style={[s.restaurantStatus,{color:item.is_open&&item.accepting_orders?theme.colors.primary:theme.colors.warning}]}>{item.is_open&&item.accepting_orders?'Accepting orders':'Currently unavailable'}</Text></View></Pressable>}/>
 <View style={s.homeSectionHeader}><Text style={s.homeSectionTitle}>Explore Zenzora</Text></View>
 <Pressable style={s.homeExploreRow} onPress={()=>setTab('profile')}><Text style={s.homeExploreIcon}>📦</Text><View style={{flex:1}}><Text style={s.homeExploreTitle}>Your orders and deliveries</Text><Text style={s.muted}>Follow your latest activity</Text></View><Text style={s.homeChevron}>›</Text></Pressable>
