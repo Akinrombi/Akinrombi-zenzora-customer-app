@@ -33,15 +33,14 @@ export default function App(){
 
  const loadAll=useCallback(async(uid?:string)=>{
   if(!supabase||!uid)return;
-  const [vRes,pRes]=await Promise.all([
-   supabase.from('vendors').select('*').eq('owner_id',uid).maybeSingle(),
-   supabase.from('profiles').select('id,role,name,phone').eq('id',uid).maybeSingle()
-  ]);
-  if(vRes.error)throw vRes.error;
-  if(pRes.error)throw pRes.error;
-  if(pRes.data?.role!=='vendor')throw new Error('This account is not registered as a vendor. Please sign in with your vendor account.');
-  if(!vRes.data)throw new Error('No vendor store is linked to this account. Contact Zenzora support to link your vendor profile.');
-  setVendor(vRes.data);setStoreName(vRes.data.store_name||'');setPhone(vRes.data.phone||pRes.data?.phone||'');setAddress(vRes.data.address||'');
+  // Vendor access is granted by an existing vendor ownership record, not by
+  // the single profiles.role field. This lets an approved admin who owns a
+  // store use the Vendor app without downgrading or losing admin privileges.
+  const {data:vendorRow,error:vendorError}=await supabase
+   .from('vendors').select('*').eq('owner_id',uid).maybeSingle();
+  if(vendorError)throw vendorError;
+  if(!vendorRow)throw new Error('No vendor store is linked to this account. Contact Zenzora support to link your vendor profile.');
+  setVendor(vendorRow);setStoreName(vendorRow.store_name||'');setPhone(vendorRow.phone||'');setAddress(vendorRow.address||'');
   const [o,m,w,t]=await Promise.all([
    supabase.from('orders').select('*').eq('vendor_id',vRes.data.id).order('created_at',{ascending:false}).limit(100),
    supabase.from('menu_items').select('*').eq('vendor_id',vRes.data.id).order('created_at',{ascending:false}),
