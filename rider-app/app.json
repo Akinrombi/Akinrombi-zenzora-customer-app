@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "ZENZORA Rider",
+    "slug": "zenzora-rider",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.zenzora.rider",
+      "versionCode": 1,
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA", "READ_MEDIA_IMAGES"]
+    },
+    "plugins": [
+      ["expo-location", { "locationWhenInUsePermission": "ZENZORA uses your location to offer nearby delivery jobs and share your trip location." }],
+      ["expo-image-picker", { "photosPermission": "ZENZORA needs photo access so you can update your rider profile picture." }]
+    ],
+    "extra": { "appRole": "rider" }
+  }
+}
