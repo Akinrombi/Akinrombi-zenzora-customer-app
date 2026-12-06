@@ -15,11 +15,12 @@ export default function App(){
  const [session,S]=useState<any>(null),[profile,P]=useState<any>(null),[rider,R]=useState<any>(null),[tab,T]=useState('Home'),[filter,F]=useState('Available'),[loading,L]=useState(true),[refreshing,RF]=useState(false),[busy,B]=useState(false),[email,E]=useState(''),[password,PW]=useState(''),[error,ER]=useState(''),[authMode,AM]=useState<'login'|'signup'>('login');
  const [available,A]=useState<any[]>([]),[active,AC]=useState<any[]>([]),[delivered,D]=useState<any[]>([]),[rideJobs,RJ]=useState<any[]>([]),[activeRide,AR]=useState<any>(null),[mode,MODE]=useState('delivery'),[wallet,W]=useState<any>(null),[earnings,EN]=useState<any>(null);
  const [name,N]=useState(''),[phone,PH]=useState(''),[vehicle,V]=useState('motorbike'),[plate,PL]=useState(''),[gps,G]=useState<any>(null),[codeModal,CM]=useState(false),[code,C]=useState(''),[codeJob,CJ]=useState<any>(null),[codeStatus,CS]=useState('');
+ const [dob,DOB]=useState(''),[homeAddress,HA]=useState(''),[emergencyName,EMN]=useState(''),[emergencyPhone,EMP]=useState(''),[bankName,BN]=useState(''),[accountName,AN]=useState(''),[accountNumber,ACN]=useState(''),[termsAccepted,TA]=useState(false),[documentPaths,DP]=useState<Record<string,string>>({}),[profilePhotoPath,PPP]=useState(''),[applicationBusy,AB]=useState(false);
  const known=useRef<Set<string>>(new Set());
  const load=useCallback(async(uid?:string)=>{if(!supabase||!uid)return;
   const [p,r]=await Promise.all([supabase.from('profiles').select('*').eq('id',uid).maybeSingle(),supabase.from('riders').select('*').eq('user_id',uid).maybeSingle()]);
   if(p.error)throw p.error;if(r.error)throw r.error;P(p.data);R(r.data);
-  N(p.data?.name||'');PH(p.data?.phone||'');V(r.data?.vehicle_type||'motorbike');PL(r.data?.vehicle_number||'');MODE(r.data?.active_service_mode||'delivery');
+  N(p.data?.name||'');PH(p.data?.phone||'');V(r.data?.vehicle_type||'motorbike');PL(r.data?.vehicle_number||'');DOB(r.data?.date_of_birth||'');HA(r.data?.residential_address||'');EMN(r.data?.emergency_contact_name||'');EMP(r.data?.emergency_contact_phone||'');PPP(r.data?.profile_photo_path||'');MODE(r.data?.active_service_mode||'delivery');
   if(!r.data||r.data.approval_status!=='approved'){A([]);AC([]);D([]);RJ([]);AR(null);return;}
   const [a,b,d,w,e]=await Promise.all([
    supabase.from('orders').select('*,vendors(store_name,address,phone,store_logo_url)').in('status',AVAILABLE).is('rider_id',null).order('created_at',{ascending:false}).limit(50),
@@ -41,6 +42,65 @@ export default function App(){
  const refresh=async()=>{RF(true);try{await load(session?.user?.id);}catch(e:any){Alert.alert('Refresh failed',e.message);}finally{RF(false);}};
  const signIn=async()=>{if(!supabase)return;B(true);ER('');try{const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(data.session)await load(data.session.user.id);}catch(e:any){ER(e.message);}finally{B(false);}};
  const signUp=async()=>{if(!supabase)return;if(name.trim().length<2||phone.trim().length<7||password.length<8||!email.trim()){ER('Enter your full name, phone, email and a password of at least 8 characters.');return;}B(true);ER('');try{const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{role:'rider',name:name.trim(),phone:phone.trim()}}});if(error)throw error;if(data.session){await load(data.session.user.id);Alert.alert('Rider account created','Your rider profile is pending. You must complete the required rider documents and payout verification and receive Admin approval before going online.');}else{Alert.alert('Check your email','Confirm your email address, then sign in. Your rider profile will remain unavailable until verification and Admin approval.');AM('login');}}catch(e:any){ER(e.message||'Could not create your rider account.');}finally{B(false);}};
+ const uploadRiderFile=async(kind:string,profilePhoto=false)=>{
+  if(!supabase||!session?.user?.id||!rider?.id)return;
+  const perm=await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if(!perm.granted){Alert.alert('Photo access needed','Allow photo access to attach your rider documents.');return;}
+  const pick=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,quality:.82});
+  if(pick.canceled||!pick.assets[0])return;
+  const asset=pick.assets[0];
+  if(asset.fileSize&&asset.fileSize>5*1024*1024){Alert.alert('File too large','Choose an image smaller than 5 MB.');return;}
+  AB(true);
+  try{
+   const ext=asset.mimeType?.includes('png')?'png':asset.mimeType?.includes('webp')?'webp':'jpg';
+   const path=session.user.id+'/'+rider.id+'/'+(profilePhoto?'profile':kind)+'-'+Date.now()+'.'+ext;
+   const blob=await (await fetch(asset.uri)).blob();
+   const {error}=await supabase.storage.from('rider-documents').upload(path,blob,{contentType:asset.mimeType||'image/jpeg',upsert:false});
+   if(error)throw error;
+   if(profilePhoto){
+    const {error:e}=await supabase.from('riders').update({profile_photo_path:path}).eq('id',rider.id).eq('user_id',session.user.id);
+    if(e)throw e;PPP(path);R({...rider,profile_photo_path:path});
+   }else DP(prev=>({...prev,[kind]:path}));
+   Alert.alert('Upload complete',profilePhoto?'Your profile photo is saved.':'Document image uploaded securely.');
+  }catch(e:any){Alert.alert('Upload failed',e.message||'Please try again.');}
+  finally{AB(false);}
+ };
+ const saveRiderDetails=async()=>{
+  if(!supabase||!rider)return;
+  if(name.trim().length<2||phone.trim().length<7||!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob)||homeAddress.trim().length<8||emergencyName.trim().length<2||emergencyPhone.replace(/\\D/g,'').length<7||!bankName.trim()||accountName.trim().length<2||!/^\\d{10}$/.test(accountNumber.trim())){
+   Alert.alert('Complete your details','Enter your full name, valid phone, date of birth (YYYY-MM-DD), residential address, emergency contact and 10-digit bank account details.');return;
+  }
+  AB(true);
+  try{
+   const {error:pError}=await supabase.from('profiles').update({name:name.trim(),phone:phone.trim()}).eq('id',session.user.id);
+   if(pError)throw pError;
+   const {error:rError}=await supabase.from('riders').update({date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),vehicle_number:plate.trim()}).eq('id',rider.id).eq('user_id',session.user.id);
+   if(rError)throw rError;
+   const {error:bError}=await supabase.from('rider_payout_details').upsert({rider_id:rider.id,bank_name:bankName.trim(),account_name:accountName.trim(),account_number:accountNumber.trim()},{onConflict:'rider_id'});
+   if(bError)throw bError;
+   await load(session.user.id);
+   Alert.alert('Details saved','Your personal and payout details are saved securely.');
+  }catch(e:any){Alert.alert('Could not save details',e.message||'Please try again.');}
+  finally{AB(false);}
+ };
+ const submitRiderApplication=async()=>{
+  if(!supabase||!rider)return;
+  const required=vehicle==='bicycle'?['bicycle_photo','government_id']:['motorbike_photo','government_id','motorcycle_licence','vehicle_registration'];
+  const missing=required.filter(k=>!documentPaths[k]);
+  if(missing.length){Alert.alert('Documents missing','Upload every required document before submitting.');return;}
+  if(!profilePhotoPath&&!rider.profile_photo_path){Alert.alert('Profile photo required','Upload a clear photo of yourself.');return;}
+  if(!termsAccepted){Alert.alert('Terms required','Please read and accept the rider safety and delivery terms.');return;}
+  AB(true);
+  try{
+   const documents=required.map(document_type=>({document_type,storage_path:documentPaths[document_type]}));
+   const {data,error}=await supabase.rpc('submit_rider_application',{p_vehicle_type:vehicle,p_documents:documents});
+   if(error)throw error;
+   if(!data?.success)throw new Error(data?.message||'Application could not be submitted.');
+   await load(session.user.id);
+   Alert.alert('Application submitted','Your documents and payout details are with Zenzora Admin for review. You cannot go online until approved.');
+  }catch(e:any){Alert.alert('Submission failed',e.message||'Please check your details and documents.');}
+  finally{AB(false);}
+ };
  const signOut=async()=>{await supabase?.auth.signOut();T('Home');};
  const changeMode=async(next:string)=>{if(!supabase)return;B(true);try{const {data,error}=await supabase.rpc('set_rider_service_mode',{p_mode:next});if(error)throw error;if(!data?.success)throw new Error(data?.message||'Mode unavailable');MODE(next);await load(session.user.id);Alert.alert('Work mode changed',data.message||'You are now offline. Go online to receive jobs.');}catch(e:any){Alert.alert('Mode unavailable',e.message);}finally{B(false);}};
  const acceptRide=async(j:any)=>{if(!supabase)return;B(true);try{const {data,error}=await supabase.rpc('accept_ride_request',{p_ride_request_id:j.id});if(error)throw error;if(!data?.success)throw new Error(data?.message||'Trip unavailable');await load(session.user.id);T('Jobs');}catch(e:any){Alert.alert('Could not accept trip',e.message);}finally{B(false);}};
@@ -66,7 +126,33 @@ export default function App(){
  const RideCard=({j}:any)=><Card style={{marginBottom:14}}><View style={{flexDirection:'row',gap:12}}><Image source={{uri:'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=900&q=85'}} style={s.jobPhoto}/><View style={{flex:1}}><Text style={s.orderNo}>Passenger ride</Text><Text style={s.customer}>{j.customer_phone||'Passenger'}</Text><Text style={s.price}>{money(j.estimated_fare)}</Text></View></View><View style={s.route}><View style={s.dot}/><View style={{flex:1}}><Text style={s.routeLabel}>PICKUP</Text><Text style={s.routeText}>{j.pickup_address}</Text></View></View><View style={s.route}><View style={[s.dot,{backgroundColor:'#F59E0B'}]}/><View style={{flex:1}}><Text style={s.routeLabel}>DESTINATION</Text><Text style={s.routeText}>{j.destination_address}</Text></View></View><Text style={s.muted}>{j.distance_km?Number(j.distance_km).toFixed(1)+' km':'Distance pending'} · {String(j.passenger_count||1)+' passenger(s)'} </Text>{String(j.status).toUpperCase()==='SEARCHING'&&<Btn title='Accept passenger trip' onPress={()=>acceptRide(j)} disabled={busy||!rider?.is_online}/ >}{String(j.status).toUpperCase()==='ACCEPTED'&&<Btn title='Arrived at pickup' onPress={()=>updateRide(j,'ARRIVED_PICKUP')} disabled={busy}/ >}{String(j.status).toUpperCase()==='ARRIVED_PICKUP'&&<Btn title='Start trip' onPress={()=>updateRide(j,'IN_PROGRESS')} disabled={busy}/ >}{String(j.status).toUpperCase()==='IN_PROGRESS'&&<Btn title='Complete trip' onPress={()=>updateRide(j,'COMPLETED')} disabled={busy}/ >}<View style={{flexDirection:'row',gap:8}}><Btn title='Navigate' outline onPress={()=>Linking.openURL('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(j.status==='SEARCHING'||j.status==='ACCEPTED'?j.pickup_address:j.destination_address))}/><Btn title='Call passenger' outline onPress={()=>Linking.openURL('tel:'+String(j.customer_phone||'').replace(/[^\\d+]/g,''))}/></View></Card>;
  if(loading)return <View style={s.center}><ActivityIndicator size="large" color={GREEN}/><Text style={s.muted}>Loading Zenzora Rider…</Text></View>;
  if(!session)return <KeyboardAvoidingView style={s.login} behavior={Platform.OS==='ios'?'padding':undefined}><StatusBar style="dark"/><View style={s.brandMark}><Ionicons name="bicycle" size={32} color="#fff"/></View><Text style={s.brand}>ZENZORA <Text style={{color:GREEN}}>RIDER</Text></Text><Text style={s.subtitle}>Deliver with confidence. Earn with every trip.</Text><Card><Text style={s.h2}>{authMode==='login'?'Rider sign in':'Create rider account'}</Text>{authMode==='signup'&&<><Field label="Full name" value={name} onChangeText={N} placeholder="Your full name"/><Field label="Phone number" value={phone} onChangeText={PH} placeholder="080…"/></>}<Field label="Email address" value={email} onChangeText={E} placeholder="you@example.com" keyboardType="email-address"/><Field label="Password" value={password} onChangeText={PW} placeholder={authMode==='signup'?'At least 8 characters':'Your password'} secureTextEntry/>{!!error&&<Text style={s.error}>{error}</Text>}<Btn title={busy?(authMode==='signup'?'Creating account…':'Signing in…'):(authMode==='signup'?'Create account':'Sign in')} onPress={authMode==='signup'?signUp:signIn} disabled={busy}/><Btn title={authMode==='signup'?'Already registered? Sign in':'New rider? Create account'} outline onPress={()=>{AM(authMode==='login'?'signup':'login');ER('');}} disabled={busy}/></Card><Text style={s.muted}>New riders must complete verification and receive Admin approval before going online.</Text></KeyboardAvoidingView>;
- if(!rider||rider.approval_status!=='approved')return <View style={s.center}><StatusBar style="dark"/><Image source={{uri:BIKE}} style={s.emptyPhoto}/><Text style={s.h2}>{!rider?'Rider profile not linked':'Application '+rider.approval_status}</Text><Text style={[s.muted,{textAlign:'center',margin:12}]}>{!rider?'Ask Zenzora Admin to link a rider profile to this login.':'You cannot go online or accept jobs until Admin approves your rider application.'}</Text><Btn title="Refresh status" onPress={()=>load(session.user.id)}/><Btn title="Sign out" outline onPress={signOut}/></View>;
+ if(!rider||rider.approval_status!=='approved'){
+  const requiredDocs=vehicle==='bicycle'?[['bicycle_photo','Bicycle photo'],['government_id','Government-issued ID']]:[['motorbike_photo','Motorcycle photo'],['government_id','Government-issued ID'],['motorcycle_licence','Rider motorcycle licence'],['vehicle_registration','Vehicle registration']];
+  const pending=rider?.approval_status==='pending';
+  return <View style={{flex:1,backgroundColor:BG}}><StatusBar style="dark"/><ScrollView contentContainerStyle={{padding:20,paddingTop:Platform.OS==='android'?36:54,paddingBottom:40}}>
+   <View style={s.brandMark}><Ionicons name="bicycle" size={30} color="#fff"/></View>
+   <Text style={s.brand}>ZENZORA <Text style={{color:GREEN}}>RIDER</Text></Text>
+   <Text style={s.subtitle}>{pending?'Your application is under review':'Complete your rider application'}</Text>
+   <Card><Text style={s.h2}>{pending?'Application received':'Step 1 · Personal information'}</Text>
+    {pending?<><Text style={{color:GREEN,fontWeight:'900',marginBottom:8}}>STATUS: PENDING ADMIN APPROVAL</Text><Text style={s.muted}>Your application has been submitted. You cannot go online or receive delivery/ride jobs until Zenzora Admin approves it.</Text><Btn title="Refresh application status" onPress={()=>load(session.user.id)}/></>:<>
+    <Field label="Full legal name" value={name} onChangeText={N} placeholder="As shown on your ID"/>
+    <Field label="Phone number" value={phone} onChangeText={PH} placeholder="080…"/>
+    <Field label="Date of birth (YYYY-MM-DD)" value={dob} onChangeText={DOB} placeholder="1998-05-21"/>
+    <Field label="Residential address" value={homeAddress} onChangeText={HA} placeholder="House number, street, area, city"/>
+    <Text style={s.label}>Vehicle type</Text><View style={s.filters}>{[['bicycle','Bicycle'],['motorbike','Motorcycle']].map(([v,label])=><Pressable key={v} onPress={()=>V(v)} style={[s.filter,vehicle===v&&s.filterOn]}><Text style={[s.filterText,vehicle===v&&{color:'#fff'}]}>{label}</Text></Pressable>)}</View>
+    {vehicle==='motorbike'&&<Field label="Motorcycle plate number" value={plate} onChangeText={PL} placeholder="ABC-123XY"/>}
+    <Field label="Emergency contact name" value={emergencyName} onChangeText={EMN} placeholder="Next of kin"/>
+    <Field label="Emergency contact phone" value={emergencyPhone} onChangeText={EMP} placeholder="080…"/>
+    <Btn title={applicationBusy?'Saving…':'Save personal details and payout'} onPress={saveRiderDetails} disabled={applicationBusy}/>
+    </>}
+   </Card>
+   {!pending&&<><Card><Text style={s.h2}>Step 2 · Profile photo</Text><Text style={s.muted}>Upload a clear recent photo of your face. This is stored privately for rider verification.</Text><Btn title={profilePhotoPath||rider.profile_photo_path?'Change profile photo':'Upload profile photo'} outline onPress={()=>uploadRiderFile('profile',true)} disabled={applicationBusy}/>{!!(profilePhotoPath||rider.profile_photo_path)&&<Text style={{color:GREEN,fontWeight:'800',marginTop:8}}>Profile photo uploaded ✓</Text>}</Card>
+   <Card><Text style={s.h2}>Step 3 · Required documents</Text><Text style={s.muted}>Upload clear photos of the original documents. Images are limited to 5 MB and stored in a private bucket.</Text>{requiredDocs.map(([key,label])=><View key={key} style={{paddingVertical:10,borderBottomWidth:1,borderColor:LINE}}><Text style={s.label}>{label}</Text><Btn title={documentPaths[key]?'Replace uploaded image':'Upload '+label} outline onPress={()=>uploadRiderFile(key)} disabled={applicationBusy}/>{!!documentPaths[key]&&<Text style={{color:GREEN,fontSize:12,fontWeight:'800',marginTop:5}}>Uploaded ✓</Text>}</View>)}</Card>
+   <Card><Text style={s.h2}>Step 4 · Bank payout details</Text><Text style={s.muted}>Enter the Nigerian bank account where approved rider earnings should be paid.</Text><Field label="Bank name" value={bankName} onChangeText={BN} placeholder="e.g. Access Bank"/><Field label="Account name" value={accountName} onChangeText={AN} placeholder="Name on bank account"/><Field label="10-digit account number" value={accountNumber} onChangeText={v=>ACN(v.replace(/\\D/g,'').slice(0,10))} placeholder="0123456789" keyboardType="number-pad"/><Btn title="Save bank details" outline onPress={saveRiderDetails} disabled={applicationBusy}/></Card>
+   <Card><Text style={s.h2}>Step 5 · Safety and terms</Text><Text style={s.muted}>I confirm that my information and documents are accurate, I will obey road and traffic laws, handle customer property safely, protect customer information, never share account access, and report accidents or safety incidents promptly. I understand that Zenzora may verify my identity and documents, and that I cannot work until Admin approval.</Text><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:12}}><Text style={[s.label,{flex:1,marginRight:12}]}>I have read and accept the rider terms</Text><Switch value={termsAccepted} onValueChange={TA} trackColor={{false:'#D6DFDA',true:GREEN}}/></View><Btn title={applicationBusy?'Submitting…':'Submit rider application'} onPress={submitRiderApplication} disabled={applicationBusy}/></Card></>}
+   <Btn title="Sign out" outline onPress={signOut}/>
+  </ScrollView></View>;
+ }
  const list=filter==='Available'?(mode==='ride_hailing'?rideJobs:available):filter==='Accepted'?(mode==='ride_hailing'?(activeRide?[activeRide]:[]):active):delivered;
  return <View style={s.app}><StatusBar style="dark"/><View style={s.header}><View style={{flex:1}}><Text style={s.eyebrow}>ZENZORA RIDER</Text><Text style={s.headerTitle}>{tab==='Home'?'Dashboard':tab}</Text></View><Photo size={48}/></View>
  <ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:20,paddingTop:18,paddingBottom:140}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={GREEN}/>}>
