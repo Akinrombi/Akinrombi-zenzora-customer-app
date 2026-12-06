@@ -37,7 +37,7 @@ export default function App(){
   const {data:sub}=supabase.auth.onAuthStateChange((_ev,s)=>{S(s);if(s)load(s.user.id).catch((e:any)=>ER(e.message));else{P(null);R(null);A([]);AC([]);D([]);}});
   return()=>{mounted=false;sub.subscription.unsubscribe();};
  },[load]);
- useEffect(()=>{if(!supabase||!rider?.id)return;const ch=supabase.channel('rider-orders-'+rider.id).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>load(session?.user?.id)).subscribe();return()=>{supabase?.removeChannel(ch);};},[rider?.id,session?.user?.id,load]);
+ useEffect(()=>{if(!supabase||!rider?.id)return;const ch=supabase.channel('rider-orders-'+rider.id).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>load(session?.user?.id)).on('postgres_changes',{event:'*',schema:'public',table:'ride_requests'},()=>load(session?.user?.id)).subscribe();return()=>{supabase?.removeChannel(ch);};},[rider?.id,session?.user?.id,load]);
  const refresh=async()=>{RF(true);try{await load(session?.user?.id);}catch(e:any){Alert.alert('Refresh failed',e.message);}finally{RF(false);}};
  const signIn=async()=>{if(!supabase)return;B(true);ER('');const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)ER(error.message);else if(data.session){try{await load(data.session.user.id);const {data:r}=await supabase.from('riders').select('id,approval_status').eq('user_id',data.session.user.id).maybeSingle();if(!r){ER('This account is not linked to a rider profile. Ask Zenzora Admin to register it.');await supabase.auth.signOut();}}catch(e:any){ER(e.message);}}B(false);};
  const signOut=async()=>{await supabase?.auth.signOut();T('Home');};
