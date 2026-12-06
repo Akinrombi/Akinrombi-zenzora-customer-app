@@ -79,7 +79,7 @@ export default function App(){
    if(rError)throw rError;
    const {error:bError}=await supabase.from('rider_payout_details').upsert({rider_id:rider.id,bank_name:bankName.trim(),account_name:accountName.trim(),account_number:accountNumber.trim()},{onConflict:'rider_id'});
    if(bError)throw bError;
-   await load(session.user.id);
+   P({...profile,name:name.trim(),phone:phone.trim()});R({...rider,date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),vehicle_number:plate.trim(),terms_accepted_at:termsAccepted?new Date().toISOString():null,terms_version:termsAccepted?'ZENZORA-RIDER-2026-01':null});
    Alert.alert('Details saved','Your personal and payout details are saved securely.');
    return true;
   }catch(e:any){Alert.alert('Could not save details',e.message||'Please try again.');return false;}
