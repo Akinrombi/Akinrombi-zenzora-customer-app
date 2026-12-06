@@ -10,7 +10,7 @@ const FOOD='https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=fo
 const BIKE='https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=900&q=85';
 const money=(v:any)=>'₦'+Number(v||0).toLocaleString('en-NG',{maximumFractionDigits:0});
 const initials=(v:any)=>String(v||'R').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'R';
-const AVAILABLE=['ready_for_rider','ready_for_pickup','vendor_accepted'],ACTIVE=['accepted','arrived_at_vendor','picked_up','arrived_at_customer'];
+const AVAILABLE=['ready_for_rider','ready_for_pickup'],ACTIVE=['accepted','arrived_at_vendor','picked_up','arrived_at_customer'];
 export default function App(){
  const [session,S]=useState<any>(null),[profile,P]=useState<any>(null),[rider,R]=useState<any>(null),[tab,T]=useState('Home'),[filter,F]=useState('Available'),[loading,L]=useState(true),[refreshing,RF]=useState(false),[busy,B]=useState(false),[email,E]=useState(''),[password,PW]=useState(''),[error,ER]=useState('');
  const [available,A]=useState<any[]>([]),[active,AC]=useState<any[]>([]),[delivered,D]=useState<any[]>([]),[rideJobs,RJ]=useState<any[]>([]),[activeRide,AR]=useState<any>(null),[mode,MODE]=useState('delivery'),[wallet,W]=useState<any>(null),[earnings,EN]=useState<any>(null);
