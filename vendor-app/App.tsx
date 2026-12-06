@@ -59,7 +59,23 @@ export default function App(){
  useEffect(()=>{const client=supabase;if(!client||!vendor?.id)return;const channel=client.channel('vendor-orders-'+vendor.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'vendor_id=eq.'+vendor.id},()=>loadAll(session?.user?.id)).subscribe();return()=>{client.removeChannel(channel);};},[vendor?.id,session?.user?.id,loadAll]);
  const signIn=async()=>{if(!supabase)return;setBusy(true);setError('');const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)setError(error.message);else if(data.session){try{await loadAll(data.session.user.id);}catch(e:any){setError(e.message);await supabase.auth.signOut();}}setBusy(false);};
  const signOut=async()=>{await supabase?.auth.signOut();setVendor(null);setSession(null);setTab('Home');};
- const changeStatus=async(order:Order,next:string)=>{if(!supabase)return;setBusy(true);const {error}=await supabase.rpc('vendor_update_order_status',{p_order_id:order.id,p_status:next});setBusy(false);if(error){Alert.alert('Order not updated',error.message);return;}await refresh();};
+ const changeStatus=async(order:Order,_next?:string)=>{
+  if(!supabase||!order?.id)return;
+  // Derive the transition from the order's current database status. Never send
+  // an undefined/empty status supplied by a stale card or UI callback.
+  const current=String(order.status||'').trim().toLowerCase();
+  const transitions:Record<string,string>={new:'vendor_accepted',vendor_accepted:'ready_for_pickup'};
+  const next=transitions[current];
+  if(!next){Alert.alert('Order cannot be updated','This order is no longer in a status that the vendor can change. Refresh the order list.');return;}
+  setBusy(true);
+  try{
+   const {data,error}=await supabase.rpc('vendor_update_order_status',{p_order_id:order.id,p_status:next});
+   if(error)throw error;
+   if(!data)throw new Error('The database did not confirm the order update. Refresh and try again.');
+   await loadAll(session?.user?.id);
+  }catch(e:any){Alert.alert('Order not updated',e.message||'Please refresh and try again.');}
+  finally{setBusy(false);}
+ };
  const setStoreOpen=async(value:boolean)=>{if(!supabase)return;const {error}=await supabase.rpc('vendor_set_accepting_orders',{p_accepting:value});if(error){Alert.alert('Could not update store',error.message);return;}setVendor((v:any)=>({...v,accepting_orders:value}));};
  const openEditor=(item?:MenuItem)=>{setEditItem(item||null);setItemName(item?.name||'');setCategory(item?.category||'Main meals');setPrice(item?String(item.price):'');setDescription(item?.description||'');setAvailable(item?.in_stock??true);setImageUri(null);setImageType('image/jpeg');setModal(true);};
  const pickPhoto=async(camera=false)=>{const permission=camera?await ImagePicker.requestCameraPermissionsAsync():await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert('Permission needed','Allow photo access to upload your food picture.');return;}const result=camera?await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:.82}):await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],quality:.82});if(!result.canceled&&result.assets[0]){setImageUri(result.assets[0].uri);setImageType(result.assets[0].mimeType||'image/jpeg');}};
