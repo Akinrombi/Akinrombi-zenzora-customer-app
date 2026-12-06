@@ -64,7 +64,7 @@ export default function App(){
   // Derive the transition from the order's current database status. Never send
   // an undefined/empty status supplied by a stale card or UI callback.
   const current=String(order.status||'').trim().toLowerCase();
-  const transitions:Record<string,string>={new:'vendor_accepted',vendor_accepted:'ready_for_pickup'};
+  const transitions:Record<string,string>={new:'vendor_accepted',vendor_accepted:'preparing',preparing:'ready_for_pickup'};
   const next=transitions[current];
   if(!next){Alert.alert('Order cannot be updated','This order is no longer in a status that the vendor can change. Refresh the order list.');return;}
   setBusy(true);
@@ -90,7 +90,7 @@ export default function App(){
  const today=new Date();today.setHours(0,0,0,0);const todays=orders.filter(o=>new Date(o.created_at)>=today);const sales=todays.filter(o=>o.status==='delivered').reduce((s,o)=>s+Number(o.vendor_net??o.total??0),0);const pending=orders.filter(o=>['new','vendor_accepted','preparing'].includes(String(o.status))).length;
  const filteredOrders=useMemo(()=>{const map:Record<string,string[]>={New:['new'],Preparing:['vendor_accepted','preparing'],Ready:['ready_for_rider','ready_for_pickup','ready'],Completed:['delivered','completed']};return orders.filter(o=>(map[orderFilter]||[]).includes(String(o.status)));},[orders,orderFilter]);
  const filteredItems=items.filter(i=>menuFilter==='All items'||i.category===menuFilter);
- const nextAction=(o:Order)=>{const s=String(o.status);if(s==='new')return {label:'Accept & start preparing',status:'vendor_accepted'};if(s==='vendor_accepted')return {label:'Mark ready for rider',status:'ready_for_pickup'};return null;};
+ const nextAction=(o:Order)=>{const s=String(o.status);if(s==='new')return {label:'Accept order',status:'vendor_accepted'};if(s==='vendor_accepted')return {label:'Start preparing',status:'preparing'};if(s==='preparing')return {label:'Mark ready for rider',status:'ready_for_pickup'};return null;};
  const Card=({children,style}:any)=><View style={[styles.card,style]}>{children}</View>;
  const Button=({title,onPress,outline=false,disabled=false}:any)=><Pressable disabled={disabled} onPress={onPress} style={[styles.button,outline&&styles.outline,disabled&&{opacity:.55}]}><Text style={[styles.buttonText,outline&&{color:GREEN}]}>{title}</Text></Pressable>;
  const Field=({label,value,onChangeText,placeholder,keyboardType}:any)=><View style={{marginBottom:12}}><Text style={styles.label}>{label}</Text><TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#A0AAA5" keyboardType={keyboardType} style={styles.input}/></View>;
