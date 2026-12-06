@@ -1,0 +1,49 @@
+name: ZENZORA Vendor Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "vendor-app/**"
+      - ".github/workflows/zenzora-vendor-android.yml"
+
+jobs:
+  android-vendor:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://glkutdkwbrjpiuqcmgwe.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+    defaults:
+      run:
+        working-directory: vendor-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.4
+          cache: npm
+          cache-dependency-path: vendor-app/package-lock.json
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Check Expo dependencies
+        run: npx expo install --check
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --non-interactive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build Vendor APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+      - name: Upload Vendor APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZENZORA-Vendor-Android-APK
+          path: vendor-app/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
