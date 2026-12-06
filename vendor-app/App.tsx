@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, Vibration } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
-import { Audio } from 'expo-av';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './src/lib/supabase';
 
@@ -30,7 +29,7 @@ export default function App(){
  const [itemName,setItemName]=useState(''),[category,setCategory]=useState('Main meals'),[price,setPrice]=useState(''),[description,setDescription]=useState(''),[available,setAvailable]=useState(true),[imageUri,setImageUri]=useState<string|null>(null),[imageType,setImageType]=useState('image/jpeg');
  const [storeName,setStoreName]=useState(''),[phone,setPhone]=useState(''),[address,setAddress]=useState('');
  const [withdrawOpen,setWithdrawOpen]=useState(false),[withdrawAmount,setWithdrawAmount]=useState(''),[bankName,setBankName]=useState(''),[accountNumber,setAccountNumber]=useState(''),[accountName,setAccountName]=useState('');
- const soundRef=useRef<Audio.Sound|null>(null),knownOrders=useRef<Set<string>>(new Set());
+ const knownOrders=useRef<Set<string>>(new Set());
 
  const loadAll=useCallback(async(uid?:string)=>{
   if(!supabase||!uid)return;
@@ -52,12 +51,12 @@ export default function App(){
   if(o.error)throw o.error;if(m.error)throw m.error;if(w.error)throw w.error;if(t.error)throw t.error;
   const fresh=o.data||[];
   const newOnes=fresh.filter((x:any)=>!knownOrders.current.has(x.id)&&String(x.status)==='new');
-  if(knownOrders.current.size&&newOnes.length){Vibration.vibrate([0,350,180,350]);Audio.Sound.createAsync({uri:'https://actions.google.com/sounds/v1/alarms/beep_short.ogg'},{shouldPlay:true}).then(({sound})=>{soundRef.current?.unloadAsync();soundRef.current=sound;}).catch(()=>{});Alert.alert('New Zenzora order','You have '+newOnes.length+' new order'+(newOnes.length>1?'s':'')+'.');}
+  if(knownOrders.current.size&&newOnes.length){Vibration.vibrate([0,350,180,350]);Alert.alert('New Zenzora order','You have '+newOnes.length+' new order'+(newOnes.length>1?'s':'')+'.');}
   knownOrders.current=new Set(fresh.map((x:any)=>x.id));
   setOrders(fresh);setItems(m.data||[]);setWallet(w.data);setTransactions(t.data||[]);
  },[]);
  const refresh=useCallback(async()=>{if(!session?.user?.id)return;setRefreshing(true);try{await loadAll(session.user.id);}catch(e:any){Alert.alert('Could not refresh',e.message);}finally{setRefreshing(false);}},[session,loadAll]);
- useEffect(()=>{let mounted=true;(async()=>{if(!supabase){setError('App configuration is missing.');setLoading(false);return;}const {data}=await supabase.auth.getSession();if(mounted){setSession(data.session);if(data.session){try{await loadAll(data.session.user.id);}catch(e:any){setError(e.message);}}setLoading(false);}})();const {data:sub}=supabase?.auth.onAuthStateChange((_event,s)=>{setSession(s);if(s)loadAll(s.user.id).catch((e:any)=>setError(e.message));else{setVendor(null);setOrders([]);setItems([]);}})??{data:{subscription:null}};return()=>{mounted=false;sub?.subscription?.unsubscribe();soundRef.current?.unloadAsync();};},[loadAll]);
+ useEffect(()=>{let mounted=true;(async()=>{if(!supabase){setError('App configuration is missing.');setLoading(false);return;}const {data}=await supabase.auth.getSession();if(mounted){setSession(data.session);if(data.session){try{await loadAll(data.session.user.id);}catch(e:any){setError(e.message);}}setLoading(false);}})();const {data:sub}=supabase?.auth.onAuthStateChange((_event,s)=>{setSession(s);if(s)loadAll(s.user.id).catch((e:any)=>setError(e.message));else{setVendor(null);setOrders([]);setItems([]);}})??{data:{subscription:null}};return()=>{mounted=false;sub?.subscription?.unsubscribe();};},[loadAll]);
  useEffect(()=>{const client=supabase;if(!client||!vendor?.id)return;const channel=client.channel('vendor-orders-'+vendor.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'vendor_id=eq.'+vendor.id},()=>loadAll(session?.user?.id)).subscribe();return()=>{client.removeChannel(channel);};},[vendor?.id,session?.user?.id,loadAll]);
  const signIn=async()=>{if(!supabase)return;setBusy(true);setError('');const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)setError(error.message);else if(data.session){try{await loadAll(data.session.user.id);}catch(e:any){setError(e.message);await supabase.auth.signOut();}}setBusy(false);};
  const signOut=async()=>{await supabase?.auth.signOut();setVendor(null);setSession(null);setTab('Home');};
