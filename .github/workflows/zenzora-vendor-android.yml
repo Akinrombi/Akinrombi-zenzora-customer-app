@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       EXPO_PUBLIC_SUPABASE_URL: https://glkutdkwbrjpiuqcmgwe.supabase.co
-      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_lQkN8HQP2Tm3tPiDYJbrNw_ydO7bqXU
     defaults:
       run:
         working-directory: vendor-app
@@ -21,8 +21,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20.19.4
-          cache: npm
-          cache-dependency-path: vendor-app/package-lock.json
       - name: Install dependencies
         run: npm install
       - name: TypeScript validation
