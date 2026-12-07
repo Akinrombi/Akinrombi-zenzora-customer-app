@@ -7,7 +7,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
-    "build": "eas build --platform android --profile production"
+    "build": "eas build --platform android --profile production",
+    "postinstall": "node scripts/generate-icons.cjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -24,7 +25,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "sharp": "^0.34.5"
   },
   "engines": {
     "node": ">=20.19.4"
