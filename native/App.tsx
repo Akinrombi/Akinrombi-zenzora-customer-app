@@ -152,7 +152,12 @@ export default function App(){
  <Text style={{fontSize:19,fontWeight:'900',color:'#fff',marginTop:8}}>Mystery food drop 🎁</Text>
  <Text style={{fontSize:12,color:'#D4E6DC',marginTop:4}}>Drop in {dropCountdown} · Every Friday at 6:00 PM.</Text>
 </View>
-
+<View style={{backgroundColor:'#F4F8F5',borderRadius:18,padding:14,marginBottom:14}}>
+ <Text style={{fontSize:14,fontWeight:'900',color:'#173A2B'}}>Your squad is eating? 👯</Text>
+ <Text style={{fontSize:11,color:'#68766E',marginTop:4}}>Enter an invite code to join a shared Zenzora order.</Text>
+ <Field label="Squad invite code" value={groupInviteCode} onChangeText={setGroupInviteCode} placeholder="Enter invite code"/>
+ <Action title="Join squad order" onPress={joinSquadOrder} secondary busy={busy} disabled={!groupInviteCode.trim()}/>
+</View>
 <View style={s.homeServices}>
 <Pressable android_ripple={{color:'#D8F3E8'}} style={[s.homeServiceCard,{backgroundColor:'#EAF7F1'}]} onPress={()=>setTab('food')}><Image source={{uri:PHOTO.jollof}} style={s.homeServicePhoto}/><Text style={s.homeServiceTitle}>Food</Text><Text style={s.homeServiceSub}>Meals & drinks</Text></Pressable>
 <Pressable android_ripple={{color:'#D8F3E8'}} style={[s.homeServiceCard,{backgroundColor:'#F1F7E9'}]} onPress={()=>{setFoodSection('supermarkets');setTab('groceries');}}><Image source={{uri:PHOTO.supermarket}} style={s.homeServicePhoto}/><Text style={s.homeServiceTitle}>Groceries</Text><Text style={s.homeServiceSub}>Daily essentials</Text></Pressable>
