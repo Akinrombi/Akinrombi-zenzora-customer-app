@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ZENZORA",
+    "name": "Zenzora",
     "slug": "zenzora-customer-native",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,7 +14,8 @@
         "ACCESS_FINE_LOCATION"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#F47721"
+        "backgroundColor": "#0E9F6E",
+        "foregroundImage": "./assets/adaptive-icon.png"
       }
     },
     "plugins": [
@@ -35,6 +36,12 @@
       "eas": {
         "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
       }
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0E9F6E"
     }
   }
 }
