@@ -34,7 +34,7 @@ class AppTheme {
       cardTheme: CardTheme(
         elevation: isDark ? 0 : 1,
         color: isDark ? AppColors.surfaceDark : Colors.white,
-        shadowColor: Colors.black.withValues(alpha: .05),
+        shadowColor: Colors.black.withOpacity(.05),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         margin: EdgeInsets.zero,
       ),
