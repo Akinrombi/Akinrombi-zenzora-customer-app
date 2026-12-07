@@ -54,6 +54,7 @@ export default function App(){
  const [refundRequests,setRefundRequests]=useState<any[]>([]),[refundReasons,setRefundReasons]=useState<Record<string,string>>({}),[refundAmounts,setRefundAmounts]=useState<Record<string,string>>({}),[refundMethods,setRefundMethods]=useState<Record<string,'wallet'|'original_payment'>>({});
  const [profile,setProfile]=useState({full_name:'',email:'',phone:'',avatar_url:''}),[wallet,setWallet]=useState(0),[transactions,setTransactions]=useState<any[]>([]);
  const [reward,setReward]=useState<any>({coins_balance:0,current_streak:0,longest_streak:0,free_delivery_coupons:0,discount_1000_coupons:0});
+ const [weatherRainy,setWeatherRainy]=useState(false);
  const [darkMode,setDarkMode]=useState(false),[fridayDrop,setFridayDrop]=useState<any>(null),[fridayReservation,setFridayReservation]=useState<any>(null),[shareOrder,setShareOrder]=useState<any>(null),[showConfetti,setShowConfetti]=useState(false),[savedAddresses,setSavedAddresses]=useState<any[]>([]),[chatMessages,setChatMessages]=useState<any[]>([]),[chatDraft,setChatDraft]=useState(''),[activeChat,setActiveChat]=useState<any>(null),[chatLoading,setChatLoading]=useState(false),[notifications,setNotifications]=useState<any[]>([]),[addressLabel,setAddressLabel]=useState('Home'),[addressText,setAddressText]=useState('');
  const shareCardRef=useRef<any>(null),sharePrompted=useRef<Set<string>>(new Set()),ordersInitialized=useRef(false);
  const audioRecorder=useAudioRecorder(RecordingPresets.HIGH_QUALITY),audioRecorderState=useAudioRecorderState(audioRecorder),audioPlayer=useAudioPlayer(null);
@@ -67,7 +68,8 @@ export default function App(){
  const cartCount=cart.reduce((sum,l)=>sum+l.qty,0);
 
  const currentHour=new Date().getHours(),currentDay=new Date().getDay();
- const primaryVibe=currentDay===5?'Friday Drop':currentHour<11?'Breakfast Run':currentHour<17?'Broke But Hungry':currentHour>=22||currentHour<2?'Midnight Cravings':'Dinner Mood';
+ const primaryVibe=currentDay===5?'Friday Drop':weatherRainy?'Rainy Day Comfort':currentHour<11?'Breakfast Run':currentHour<17?'Broke But Hungry':currentHour>=22||currentHour<2?'Midnight Cravings':'Dinner Mood';
+ useEffect(()=>{let active=true;const checkWeather=async()=>{try{const lat=deliveryPoint?.lat??6.5244,lng=deliveryPoint?.lng??3.3792;const response=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lng+'&current=precipitation,rain,showers,weather_code');const json=await response.json();const current=json?.current||{};const code=Number(current.weather_code||0);if(active)setWeatherRainy(Number(current.precipitation||0)>0||Number(current.rain||0)>0||Number(current.showers||0)>0||(code>=51&&code<=99));}catch{if(active)setWeatherRainy(false);}};void checkWeather();const timer=setInterval(checkWeather,1800000);return()=>{active=false;clearInterval(timer);};},[deliveryPoint?.lat,deliveryPoint?.lng]);
  useEffect(()=>{const update=()=>{const now=new Date();let days=(5-now.getDay()+7)%7;const target=new Date(now);target.setDate(now.getDate()+days);target.setHours(18,0,0,0);if(target.getTime()<=now.getTime())target.setDate(target.getDate()+7);const ms=target.getTime()-now.getTime();const total=Math.floor(ms/1000);const d=Math.floor(total/86400),h=Math.floor((total%86400)/3600),m=Math.floor((total%3600)/60),sec=total%60;setDropCountdown((d?d+'d ':'')+[h,m,sec].map(v=>String(v).padStart(2,'0')).join(':'));};update();const timer=setInterval(update,1000);return()=>clearInterval(timer);},[]);
 
  useEffect(()=>{if(!supabase){setLoading(false);return;}supabase.auth.getSession().then(({data})=>setSession(data.session)).finally(()=>setLoading(false));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{setSession(s);setLoading(false);});return()=>subscription.unsubscribe();},[]);
@@ -166,7 +168,7 @@ export default function App(){
  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:10}}><Text style={s.homeSectionTitle}>Vibe Picks ✨</Text><Text style={{fontSize:11,fontWeight:'800',color:GREEN}}>Made for your mood</Text></View>
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingRight:18}}>
  {[
-  {title:primaryVibe,sub:'Picked for the time of day',image:currentDay===5?PHOTO.burger:currentHour<11?PHOTO.bread:currentHour<17?PHOTO.jollof:currentHour>=22||currentHour<2?PHOTO.pizza:PHOTO.amala,query:currentDay===5?'burger':currentHour<11?'bread':currentHour<17?'rice':currentHour>=22||currentHour<2?'pizza':'amala'},
+  {title:primaryVibe,sub:weatherRainy?'Lagos rain calls for comfort food':'Picked for the time of day',image:currentDay===5?PHOTO.burger:weatherRainy?PHOTO.amala:currentHour<11?PHOTO.bread:currentHour<17?PHOTO.jollof:currentHour>=22||currentHour<2?PHOTO.pizza:PHOTO.amala,query:currentDay===5?'burger':weatherRainy?'amala':currentHour<11?'bread':currentHour<17?'rice':currentHour>=22||currentHour<2?'pizza':'amala'},
   {title:'Broke But Hungry',sub:'Good eats under ₦3,000',image:PHOTO.jollof,query:'rice'},
   {title:'Rainy Day Comfort',sub:'Amala, soup & pepper soup',image:PHOTO.amala,query:'amala'},
   {title:'Midnight Cravings',sub:'Shawarma, pizza & snacks',image:PHOTO.pizza,query:'pizza'},
