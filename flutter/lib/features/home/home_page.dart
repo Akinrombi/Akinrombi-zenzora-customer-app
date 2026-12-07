@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_data_service.dart';
-import '../../services/supabase_service.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -16,7 +15,10 @@ class HomePage extends StatelessWidget {
           Text('Good evening 👋', style: TextStyle(fontSize: 13, color: AppColors.muted)),
           Text('Lekki, Lagos', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         ]),
-        actions: [IconButton(onPressed: () => context.go('/profile'), icon: const Icon(Icons.person_outline))],
+        actions: [
+          IconButton(onPressed: () => context.go('/wallet'), icon: const Icon(Icons.shopping_basket_outlined)),
+          IconButton(onPressed: () => context.go('/profile'), icon: const Icon(Icons.person_outline)),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -85,37 +87,60 @@ class HomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const Text('Near You', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Near You', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              IconButton(tooltip: 'Refresh stores', onPressed: () => context.go('/'), icon: const Icon(Icons.refresh)),
+            ],
+          ),
           const SizedBox(height: 10),
-          if (SupabaseService.isConfigured)
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: CustomerDataService.fetchStores(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
-                }
-                if (snapshot.hasError) {
-                  return const Text('Stores could not load right now.', style: TextStyle(color: AppColors.muted));
-                }
-                final stores = snapshot.data ?? [];
-                if (stores.isEmpty) {
-                  return const Text('No stores are accepting orders right now.', style: TextStyle(color: AppColors.muted));
-                }
-                return Column(
-                  children: stores.map((store) => Card(
+          FutureBuilder<List<Map<String, dynamic>>>(
+            future: CustomerDataService.fetchStores(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: CircularProgressIndicator(),
+                ));
+              }
+              if (snapshot.hasError) {
+                return const Card(child: ListTile(
+                  leading: Icon(Icons.wifi_off, color: AppColors.muted),
+                  title: Text('Stores are temporarily unavailable.'),
+                  subtitle: Text('Check your connection and tap refresh.'),
+                ));
+              }
+              final stores = snapshot.data ?? [];
+              if (stores.isEmpty) {
+                return const Card(child: ListTile(
+                  title: Text('No stores are accepting orders right now.'),
+                  subtitle: Text('Please check back soon.'),
+                ));
+              }
+              return Column(
+                children: stores.map((store) {
+                  final logo = store['store_logo_url']?.toString();
+                  return Card(
                     margin: const EdgeInsets.only(bottom: 10),
                     child: ListTile(
-                      leading: const CircleAvatar(backgroundColor: AppColors.mint, child: Icon(Icons.storefront, color: AppColors.darkGreen)),
+                      leading: CircleAvatar(
+                        radius: 27,
+                        backgroundColor: AppColors.mint,
+                        backgroundImage: logo != null && logo.isNotEmpty ? NetworkImage(logo) : null,
+                        child: logo == null || logo.isEmpty
+                            ? const Icon(Icons.storefront, color: AppColors.darkGreen)
+                            : null,
+                      ),
                       title: Text(store['store_name']?.toString() ?? 'Zenzora store'),
                       subtitle: Text(store['address']?.toString() ?? ''),
                       trailing: const Icon(Icons.chevron_right),
                     ),
-                  )).toList(),
-                );
-              },
-            )
-          else
-            const Text('Connect Supabase to load live stores.', style: TextStyle(color: AppColors.muted)),
+                  );
+                }).toList(),
+              );
+            },
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
