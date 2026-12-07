@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 
 class HomePage extends StatelessWidget {
@@ -100,8 +101,8 @@ class HomePage extends StatelessWidget {
           NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
         ],
         onDestinationSelected: (index) {
-          if (index == 2) Navigator.of(context).pushNamed('/wallet');
-          if (index == 3) Navigator.of(context).pushNamed('/profile');
+          if (index == 2) context.go('/wallet');
+          if (index == 3) context.go('/profile');
         },
       ),
     );
