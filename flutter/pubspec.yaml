@@ -20,6 +20,12 @@ dependencies:
   firebase_messaging: ^15.0.4
   intl: ^0.19.0
   flutter_svg: ^2.0.10
+dependency_overrides:
+  # app_links 6.4.1 uses a Gradle Flutter extension that is not available
+  # in the generated Flutter 3.24.5 Android project. Pin the compatible line
+  # until the Android platform is upgraded and deep-link integration is tested.
+  app_links: 6.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
