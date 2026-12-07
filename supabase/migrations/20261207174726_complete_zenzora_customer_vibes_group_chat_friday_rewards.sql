@@ -84,6 +84,20 @@ end $$;
 revoke all on function public.get_customer_group_order_summary(uuid) from public;
 grant execute on function public.get_customer_group_order_summary(uuid) to authenticated;
 
+create schema if not exists private;
+create or replace function private.can_access_customer_rider_chat(p_conversation_id uuid)
+returns boolean language plpgsql stable security definer set search_path=public,pg_temp as $
+begin
+ if auth.uid() is null then return false; end if;
+ return exists(select 1 from public.orders o where o.id=p_conversation_id and o.status::text not in ('delivered','cancelled')
+   and (o.customer_id=auth.uid() or exists(select 1 from public.riders r where r.id=o.rider_id and r.user_id=auth.uid())))
+ or exists(select 1 from public.ride_requests rr where rr.id=p_conversation_id and upper(rr.status) not in ('COMPLETED','CANCELLED','REJECTED')
+   and (rr.customer_user_id=auth.uid() or exists(select 1 from public.riders r where r.id=rr.driver_rider_id and r.user_id=auth.uid())));
+end $;
+revoke all on function private.can_access_customer_rider_chat(uuid) from public;
+grant usage on schema private to authenticated;
+grant execute on function private.can_access_customer_rider_chat(uuid) to authenticated;
+
 create table if not exists public.customer_rider_chat_messages (
  id uuid primary key default gen_random_uuid(),
  conversation_id uuid not null,
@@ -140,6 +154,4 @@ alter table public.user_streak_reward_redemptions enable row level security;
 create policy "Users can read own streak redemptions" on public.user_streak_reward_redemptions for select to authenticated using(user_id=(select auth.uid()));
 grant select on public.user_streak_reward_redemptions to authenticated;
 
--- The deployed functions get_friday_drop, reserve_friday_mystery_box,
--- redeem_zenzora_streak_reward and the checkout/trigger functions are defined
--- in this same migration on the connected Supabase project.
+-- Companion RPC and trigger definitions are in 20261207174727_customer_vibe_rpcs_and_checkout_guards.sql.
