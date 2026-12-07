@@ -157,6 +157,15 @@ export default function App(){
  <Text style={{fontSize:11,color:'#68766E',marginTop:4}}>Enter an invite code to join a shared Zenzora order.</Text>
  <Field label="Squad invite code" value={groupInviteCode} onChangeText={setGroupInviteCode} placeholder="Enter invite code"/>
  <Action title="Join squad order" onPress={joinSquadOrder} secondary busy={busy} disabled={!groupInviteCode.trim()}/>
+ {activeGroup&&<View style={{backgroundColor:'#EAF7F1',borderRadius:16,padding:14,marginTop:12}}>
+  <Text style={{fontSize:11,fontWeight:'900',color:'#3C765B'}}>SQUAD · {activeGroup.invite_code}</Text>
+  <Text style={{fontSize:14,fontWeight:'900',color:'#143C2C',marginTop:5}}>Total {money(Number(activeGroup.total||0))}</Text>
+  <Text style={{fontSize:11,color:'#527363',marginTop:4}}>{groupMembers.length} joined · {money(groupContributions.filter((x:any)=>x.status==='paid').reduce((a:number,x:any)=>a+Number(x.amount||0),0))} paid</Text>
+  <Field label="Your contribution (₦)" value={groupContribution} onChangeText={setGroupContribution} keyboardType="number-pad" placeholder="Amount from your wallet"/>
+  <Action title="Contribute from Wallet" onPress={contributeToSquad} secondary busy={busy}/>
+  {activeGroup.creator_id===session.user.id&&<Action title="Place squad order when fully paid" onPress={placeSquadOrder} busy={busy}/>}
+  <Action title="Share invite" onPress={()=>Share.share({message:'Join my Zenzora squad order! Invite code: '+activeGroup.invite_code})} secondary/>
+ </View>}
 </View>
 <View style={s.homeServices}>
 <Pressable android_ripple={{color:'#D8F3E8'}} style={[s.homeServiceCard,{backgroundColor:'#EAF7F1'}]} onPress={()=>setTab('food')}><Image source={{uri:PHOTO.jollof}} style={s.homeServicePhoto}/><Text style={s.homeServiceTitle}>Food</Text><Text style={s.homeServiceSub}>Meals & drinks</Text></Pressable>
