@@ -117,7 +117,7 @@ export default function App(){
  async function requestDelete(){const client=supabase;if(!client||!profile.email)return;Alert.alert('Delete account request','Submit a request to delete your ZENZORA customer account?', [{text:'Cancel',style:'cancel'},{text:'Submit request',style:'destructive',onPress:async()=>{const {data,error}=await client.functions.invoke('request-privacy-action',{body:{request_type:'account_deletion',service:'customer',email:profile.email}});if(error||!data?.accepted)Alert.alert('Request failed',data?.error||error?.message||'Could not submit request.');else Alert.alert('Request received',data.reference||data.message||'Your request has been received.');}}]);}
  async function markRead(id:string){const {error}=await supabase!.from('customer_notifications').update({is_read:true}).eq('id',id);if(error)Alert.alert('Notification',error.message);else await loadData(session.user);}
  const stores=vendors.filter(v=>v.store_name.toLowerCase().includes(search.toLowerCase())||v.address.toLowerCase().includes(search.toLowerCase()));
- const storeItems=menu.filter(i=>i.vendor_id===selectedVendor?.id&&i.name.toLowerCase().includes(search.toLowerCase()));
+ const storeItems=menu.filter(i=>i.vendor_id===selectedVendor?.id&&i.name.toLowerCase().includes(search.toLowerCase())&&(vibeFilter!=='Broke But Hungry'||Number(i.price)<=3000));
  const deliveryTotal=cartTotal+Number(deliveryQuote?.delivery_fee||0);
  if(loading)return <SafeAreaView style={s.center}><ActivityIndicator size="large" color={ORANGE}/><Text style={s.muted}>Loading ZENZORA…</Text></SafeAreaView>;
  if(!configReady)return <SafeAreaView style={s.center}><Text style={s.brand}>ZENZORA</Text><Text style={s.muted}>App setup is incomplete. Supabase settings are missing.</Text></SafeAreaView>;
@@ -141,7 +141,7 @@ export default function App(){
   {title:'Rainy Day Comfort',sub:'Amala, soup & pepper soup',image:PHOTO.amala,query:'amala'},
   {title:'Midnight Cravings',sub:'Shawarma, pizza & snacks',image:PHOTO.pizza,query:'pizza'},
   {title:'Friday Drop',sub:'A little surprise every Friday',image:PHOTO.burger,query:'burger'}
- ].map((v:any)=><Pressable key={v.title} onPress={()=>{setVibeFilter(v.title);setSearch(v.query);setSelectedVendor(null);setFoodSection('restaurants');setTab('food');}} style={{width:220,borderRadius:20,overflow:'hidden',backgroundColor:'#F1F7F3',borderWidth:1,borderColor:'#E2EEE7'}}>
+ ].map((v:any)=><Pressable key={v.title} onPress={()=>{const match=menu.find((item:any)=>item.name.toLowerCase().includes(v.query.toLowerCase())&&(v.title!=='Broke But Hungry'||Number(item.price)<=3000));const vendor=vendors.find((x:any)=>x.id===match?.vendor_id);setVibeFilter(v.title);setSearch(v.query);setSelectedVendor(vendor||null);setFoodSection('restaurants');setTab('food');}} style={{width:220,borderRadius:20,overflow:'hidden',backgroundColor:'#F1F7F3',borderWidth:1,borderColor:'#E2EEE7'}}>
   <Image source={{uri:v.image}} style={{width:'100%',height:112}}/>
   <View style={{padding:12}}><Text style={{fontSize:14,fontWeight:'900',color:'#17251E'}}>{v.title}</Text><Text style={{fontSize:11,color:'#68766E',marginTop:4}}>{v.sub}</Text></View>
  </Pressable>)}
