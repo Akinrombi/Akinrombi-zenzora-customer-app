@@ -32,6 +32,13 @@
         {
           "photosPermission": "ZENZORA needs photo access so you can update your rider profile picture."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "ZENZORA Rider uses audio to play voice notes sent by customers.",
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "extra": {
