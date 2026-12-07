@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -19,7 +20,7 @@ class ProfilePage extends StatelessWidget {
           )),
           const SizedBox(height: 18),
           _MenuTile(icon: Icons.receipt_long_outlined, title: 'Activity', onTap: () {}),
-          _MenuTile(icon: Icons.account_balance_wallet_outlined, title: 'Wallet', onTap: () => Navigator.pushNamed(context, '/wallet')),
+          _MenuTile(icon: Icons.account_balance_wallet_outlined, title: 'Wallet', onTap: () => context.go('/wallet')),
           _MenuTile(icon: Icons.location_on_outlined, title: 'Saved addresses', onTap: () {}),
           _MenuTile(icon: Icons.payment_outlined, title: 'Payment methods', onTap: () {}),
           _MenuTile(icon: Icons.notifications_none, title: 'Notifications', onTap: () {}),
