@@ -30,6 +30,14 @@
         {
           "photosPermission": "ZENZORA needs access to your photos so you can upload a picture of a parcel for delivery."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "ZENZORA uses your microphone only when you choose to send a voice note.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false
+        }
       ]
     ],
     "extra": {
