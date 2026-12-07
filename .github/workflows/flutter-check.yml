@@ -44,23 +44,18 @@ jobs:
           flutter-version: '3.24.5'
           channel: stable
           cache: true
-      - name: Print build tool versions
-        run: |
-          java -version
-          flutter doctor -v
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name zenzora .
       - name: Resolve packages
-        run: |
-          flutter pub get
-          flutter pub deps | grep -E 'app_links|flutter '
-      - name: Verify generated Android SDK configuration
-        run: |
-          grep -nE 'compileSdk|namespace|minSdk|targetSdk' android/app/build.gradle
-      - name: Clean previous build output
-        run: flutter clean
+        run: flutter pub get
       - name: Build installable debug APK
-        run: flutter build apk --debug
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
