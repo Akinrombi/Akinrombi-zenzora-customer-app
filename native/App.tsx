@@ -198,7 +198,7 @@ renderItem={({item}:any)=><Pressable android_ripple={{color:'#E8F5EF'}} style={s
   <View><Text style={{fontSize:10,fontWeight:'900',letterSpacing:1,color:'#42725D'}}>YOUR ZENZORA REWARDS</Text><Text style={{fontSize:24,fontWeight:'900',color:'#123C2B',marginTop:4}}>🪙 {Number(reward.coins_balance||0)} Z Coins</Text><Text style={{fontSize:12,color:'#527363',marginTop:3}}>100 coins = ₦500 off at checkout</Text></View>
   <View style={{alignItems:'center',backgroundColor:'#fff',padding:12,borderRadius:16}}><Text style={{fontSize:22}}>🔥</Text><Text style={{fontSize:20,fontWeight:'900',color:'#123C2B'}}>{Number(reward.current_streak||0)}</Text><Text style={{fontSize:10,fontWeight:'800',color:'#527363'}}>DAY STREAK</Text></View>
  </View>
- <View style={{height:8,backgroundColor:'#D0E8DB',borderRadius:8,marginTop:14,overflow:'hidden'}}><View style={{height:8,width:(Number(reward.coins_balance||0)%100)+'%',backgroundColor:GREEN,borderRadius:8}}/></View>
+ <View style={{height:8,backgroundColor:'#D0E8DB',borderRadius:8,marginTop:14,overflow:'hidden'}}><View style={{height:8,width:`${Number(reward.coins_balance||0)%100}%`,backgroundColor:GREEN,borderRadius:8}}/></View>
  <Text style={{fontSize:11,color:'#527363',marginTop:6}}>{100-(Number(reward.coins_balance||0)%100)} more coins to ₦500 off</Text>
  <Text style={{fontSize:11,color:'#527363',marginTop:6}}>Free delivery coupons: {Number(reward.free_delivery_coupons||0)} · ₦1,000 rewards: {Number(reward.discount_1000_coupons||0)}</Text>
 </View>
