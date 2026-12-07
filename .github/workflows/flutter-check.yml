@@ -34,15 +34,26 @@ jobs:
         working-directory: flutter
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Java 17 for Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
           channel: stable
           cache: true
+      - name: Print build tool versions
+        run: |
+          java -version
+          flutter doctor -v
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name zenzora .
       - name: Resolve packages
         run: flutter pub get
+      - name: Clean previous build output
+        run: flutter clean
       - name: Build installable debug APK
         run: flutter build apk --debug
       - name: Upload APK
