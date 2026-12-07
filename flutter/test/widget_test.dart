@@ -1,11 +1,13 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:zenzora/main.dart';
 
 void main() {
   testWidgets('Zenzora home screen renders core sections without layout overflow', (tester) async {
-    await tester.view.setPhysicalSize(const Size(390, 844));
-    await tester.view.devicePixelRatio = 1;
+    // Set a realistic phone viewport. These are synchronous test-view setters.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
