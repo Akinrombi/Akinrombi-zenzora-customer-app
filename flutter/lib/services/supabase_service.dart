@@ -12,4 +12,6 @@ class SupabaseService {
   }
 
   static bool get isConfigured => client != null;
+  static User? get currentUser => client?.auth.currentUser;
+  static Stream<AuthState>? get authChanges => client?.auth.onAuthStateChange;
 }
