@@ -25,7 +25,7 @@ Future<void> main() async {
       overrides: [
         themeModeProvider.overrideWith(
           (ref) => savedDarkMode == null
-              ? ThemeMode.system
+              ? ThemeMode.dark
               : savedDarkMode
                   ? ThemeMode.dark
                   : ThemeMode.light,
