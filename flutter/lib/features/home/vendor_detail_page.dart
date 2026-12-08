@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/default_images.dart';
 import '../../core/widgets/default_image.dart';
 import '../../services/customer_data_service.dart';
+import '../../services/cart_store.dart';
+import 'package:go_router/go_router.dart';
 
 class VendorDetailPage extends StatelessWidget {
   const VendorDetailPage({super.key, required this.vendorId});
@@ -12,7 +14,7 @@ class VendorDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Store')),
+      appBar: AppBar(title: const Text('Store'), actions: [IconButton(onPressed: () => context.push('/cart'), icon: const Icon(Icons.shopping_basket_outlined))]),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: CustomerDataService.fetchStore(vendorId),
         builder: (context, storeSnapshot) {
