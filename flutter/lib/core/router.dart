@@ -9,6 +9,7 @@ import '../features/home/food_detail_page.dart';
 import '../features/home/search_page.dart';
 import '../features/home/category_page.dart';
 import '../features/home/friday_drop_page.dart';
+import '../features/home/squad_order_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/profile/edit_profile_page.dart';
 import '../features/profile/addresses_page.dart';
@@ -62,6 +63,7 @@ final appRouter=GoRouter(
   GoRoute(path:'/order/:id',builder:(_,s)=>OrderDetailPage(orderId:s.pathParameters['id']!)),
   GoRoute(path:'/payment-result/:orderId',builder:(_,s)=>PaymentResultPage(orderId:s.pathParameters['orderId']!,reference:s.uri.queryParameters['reference']??'')),
   GoRoute(path:'/friday-drop',builder:(_,__)=>const FridayDropPage()),
+  GoRoute(path:'/squad-order',builder:(_,__)=>const SquadOrderPage()),
  ],
  errorBuilder:(_,state)=>Scaffold(appBar:AppBar(title:const Text('Navigation error')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text('Could not open this page. ${state.error}')))),
 );
