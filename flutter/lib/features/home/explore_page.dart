@@ -21,4 +21,3 @@ class _ExploreCard extends StatelessWidget{const _ExploreCard(this.title,this.im
   Expanded(child:DefaultImage(imageUrl:image,fallbackUrl:DefaultImages.meals,width:double.infinity)),
   Padding(padding:const EdgeInsets.all(10),child:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)))
  ])));}
-}
