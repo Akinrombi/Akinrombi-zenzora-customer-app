@@ -46,7 +46,7 @@ class CartStore {
   static Future<void> change(String id,int delta) async {
     final next=[...items.value];final i=next.indexWhere((e)=>e.id==id);if(i<0)return;
     final q=next[i].quantity+delta;if(q<=0)next.removeAt(i);else next[i]=next[i].copyWith(quantity:q);
-    items.value=next;await _save();
+    items.value=next;if(next.isEmpty)promoCode=null;await _save();
   }
   static Future<void> setPromoCode(String? code) async {promoCode=code;await _save();}
   static Future<void> clear() async {items.value=[];promoCode=null;await _save();}
