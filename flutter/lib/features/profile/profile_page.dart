@@ -1,6 +1,6 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/constants/default_images.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_data_service.dart';
 import '../../services/supabase_service.dart';
@@ -35,24 +35,25 @@ class ProfilePage extends StatelessWidget {
               .toString().trim();
           final email = profile?['email']?.toString() ?? user?.email ?? '';
           final avatar = profile?['avatar_url']?.toString() ?? metadata['avatar_url']?.toString();
-          final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'A';
+          final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : 'A';
           return Card(
             child: ListTile(
               contentPadding: const EdgeInsets.all(16),
-              leading: avatar != null && avatar.isNotEmpty
-                  ? CircleAvatar(
-                      radius: 28,
-                      backgroundColor: AppColors.mint,
-                      backgroundImage: NetworkImage(avatar),
-                      onBackgroundImageError: (_, __) {},
-                    )
-                  : CircleAvatar(
-                      radius: 28,
-                      backgroundColor: AppColors.green,
-                      child: Text(initial, style: const TextStyle(
-                        color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800,
-                      )),
-                    ),
+              leading: SizedBox(
+                width: 56,
+                height: 56,
+                child: avatar != null && avatar.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: avatar,
+                        imageBuilder: (_, imageProvider) => CircleAvatar(
+                          radius: 28,
+                          backgroundImage: imageProvider,
+                        ),
+                        placeholder: (_, __) => _InitialAvatar(initial: initial),
+                        errorWidget: (_, __, ___) => _InitialAvatar(initial: initial),
+                      )
+                    : _InitialAvatar(initial: initial),
+              ),
               title: Text(
                 name.isNotEmpty ? name : 'Your Zenzora account',
                 style: const TextStyle(fontWeight: FontWeight.w700),
@@ -108,5 +109,19 @@ class ProfilePage extends StatelessWidget {
     title: Text(title),
     trailing: const Icon(Icons.chevron_right),
     onTap: tap,
+  );
+}
+
+class _InitialAvatar extends StatelessWidget {
+  const _InitialAvatar({required this.initial});
+  final String initial;
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: 28,
+    backgroundColor: AppColors.green,
+    child: Text(initial, style: const TextStyle(
+      color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800,
+    )),
   );
 }
