@@ -1,0 +1,21 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import '../../services/customer_data_service.dart';
+
+class OrderDetailPage extends StatelessWidget {const OrderDetailPage({super.key,required this.orderId});final String orderId;
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Order details')),body:FutureBuilder<Map<String,dynamic>?>(future:CustomerDataService.fetchOrder(orderId),builder:(context,s){
+  if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+  if(s.hasError||s.data==null)return const Center(child:Text('This order could not be loaded.'));
+  final o=s.data!;final items=(o['items'] as List? ?? const []);
+  return ListView(padding:const EdgeInsets.all(16),children:[
+   Text(o['order_number']?.toString()??'Order',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800)),
+   Card(child:ListTile(title:Text('Status: ${o['status']}'),subtitle:Text('Payment: ${o['payment_status']}'))),
+   const SizedBox(height:12),const Text('Items',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+   ...items.map((e){final x=Map<String,dynamic>.from(e);return ListTile(title:Text(x['name']?.toString()??'Item'),subtitle:Text('Qty ${x['quantity']??1}'),trailing:Text('₦${x['price']??0}'));}),
+   ListTile(title:const Text('Delivery address'),subtitle:Text(o['delivery_address']?.toString()??'')),
+   ListTile(title:const Text('Total'),trailing:Text(NumberFormat.currency(locale:'en_NG',symbol:'₦').format(o['total']??0))),
+   if(o['status']=='delivered')FilledButton(onPressed:()=>context.push('/review/${o['id']}'),child:const Text('Rate your order'))
+  ]);
+ }));
+}
