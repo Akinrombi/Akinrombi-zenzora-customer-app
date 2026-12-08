@@ -6,6 +6,8 @@ import '../features/auth/auth_page.dart';
 import '../features/home/home_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/wallet/wallet_page.dart';
+import '../features/home/vendor_detail_page.dart';
+import '../features/home/simple_action_page.dart';
 import '../services/supabase_service.dart';
 
 class _AuthRefresh extends ChangeNotifier {
@@ -32,6 +34,13 @@ final appRouter = GoRouter(
     GoRoute(path: '/', builder: (_, __) => const HomePage()),
     GoRoute(path: '/profile', builder: (_, __) => const ProfilePage()),
     GoRoute(path: '/wallet', builder: (_, __) => const WalletPage()),
+    GoRoute(path: '/vendor/:id', builder: (_, state) => VendorDetailPage(vendorId: state.pathParameters['id']!)),
+    GoRoute(path: '/search', builder: (_, __) => const SimpleActionPage(title: 'Search', message: 'Search results will appear here when the search service is connected.')),
+    GoRoute(path: '/category/:name', builder: (_, state) => SimpleActionPage(title: state.pathParameters['name']!, message: 'Browse available items in this category.')),
+    GoRoute(path: '/cart', builder: (_, __) => const SimpleActionPage(title: 'Cart', message: 'Your cart is empty. Add items from a store to get started.')),
+    GoRoute(path: '/activity', builder: (_, __) => const SimpleActionPage(title: 'Activity', message: 'Your orders and delivery updates will appear here.')),
+    GoRoute(path: '/squad-order', builder: (_, __) => const SimpleActionPage(title: 'Squad Order', message: 'Group ordering is coming soon.')),
+    GoRoute(path: '/friday-drop', builder: (_, __) => const SimpleActionPage(title: 'Friday Drop', message: 'Available Friday Drop offers will appear here.')),
   ],
   errorBuilder: (_, state) => Scaffold(body: Center(child: Text('Page not found: ${state.uri}'))),
 );
