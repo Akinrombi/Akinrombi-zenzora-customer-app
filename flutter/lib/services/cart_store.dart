@@ -16,17 +16,20 @@ class CartItem {
 class CartStore {
   CartStore._();
   static final ValueNotifier<List<CartItem>> items=ValueNotifier([]);
-  static bool _loaded=false;\n  static String? promoCode;
+  static bool _loaded=false;
+  static String? promoCode;
   static Future<void> load() async {
     if(_loaded)return;
     final p=await SharedPreferences.getInstance();
     final raw=p.getString('zenzora_cart_v1');
     if(raw!=null){try{items.value=(jsonDecode(raw) as List).map((e)=>CartItem.fromJson(Map<String,dynamic>.from(e))).toList();}catch(_){items.value=[];}}
-    promoCode=p.getString('zenzora_cart_promo_v1');\n    _loaded=true;
+    promoCode=p.getString('zenzora_cart_promo_v1');
+    _loaded=true;
   }
   static Future<void> _save() async {
     final p=await SharedPreferences.getInstance();
-    await p.setString('zenzora_cart_v1',jsonEncode(items.value.map((e)=>e.toJson()).toList()));\n    if(promoCode==null){await p.remove('zenzora_cart_promo_v1');}else{await p.setString('zenzora_cart_promo_v1',promoCode!);}
+    await p.setString('zenzora_cart_v1',jsonEncode(items.value.map((e)=>e.toJson()).toList()));
+    if(promoCode==null){await p.remove('zenzora_cart_promo_v1');}else{await p.setString('zenzora_cart_promo_v1',promoCode!);}
   }
   static int get count=>items.value.fold(0,(s,e)=>s+e.quantity);
   static double get subtotal=>items.value.fold(0,(s,e)=>s+e.price*e.quantity);
@@ -45,5 +48,6 @@ class CartStore {
     final q=next[i].quantity+delta;if(q<=0)next.removeAt(i);else next[i]=next[i].copyWith(quantity:q);
     items.value=next;await _save();
   }
-  static Future<void> setPromoCode(String? code) async {promoCode=code;await _save();}\n  static Future<void> clear() async {items.value=[];promoCode=null;await _save();}
+  static Future<void> setPromoCode(String? code) async {promoCode=code;await _save();}
+  static Future<void> clear() async {items.value=[];promoCode=null;await _save();}
 }
