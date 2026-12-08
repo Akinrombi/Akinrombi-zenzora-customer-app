@@ -10,7 +10,8 @@ class SquadOrderPage extends StatefulWidget {const SquadOrderPage({super.key});@
 class _SquadOrderPageState extends State<SquadOrderPage>{
  final address=TextEditingController(),name=TextEditingController(),phone=TextEditingController(),code=TextEditingController(),notes=TextEditingController(),latController=TextEditingController(text:'6.5244'),lngController=TextEditingController(text:'3.3792');
  List<Map<String,dynamic>> stores=[],menu=[];String? vendorId,itemId,inviteCode,groupId,error,status,creatorId;Map<String,dynamic>? summary;int quantity=1;bool busy=false;
- bool get isCreator=>creatorId==SupabaseService.currentUser?.id;\n bool get allMembersPaid{final members=(summary?['members'] as List?)??[];final total=(summary?['total'] as num?)?.toDouble()??0;final paid=members.fold<double>(0,(sum,row)=>sum+(((row as Map)['paid'] as num?)?.toDouble()??0));return members.isNotEmpty&&paid>=total;}
+ bool get isCreator=>creatorId==SupabaseService.currentUser?.id;
+ bool get allMembersPaid{final members=(summary?['members'] as List?)??[];final total=(summary?['total'] as num?)?.toDouble()??0;final paid=members.fold<double>(0,(sum,row)=>sum+(((row as Map)['paid'] as num?)?.toDouble()??0));return members.isNotEmpty&&paid>=total;}
  @override void initState(){super.initState();_load();}
  Future<void> _load()async{try{stores=await CustomerDataService.fetchStores();final p=await CustomerDataService.fetchCustomerProfile();name.text=p?['full_name']?.toString()??SupabaseService.currentUser?.userMetadata?['full_name']?.toString()??'';phone.text=p?['phone']?.toString()??'';if(mounted)setState((){});}catch(e){if(mounted)setState(()=>error=e.toString());}}
  Future<void> _loadGroup(String id)async{
