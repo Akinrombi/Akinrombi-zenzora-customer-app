@@ -85,12 +85,12 @@ class ProfilePage extends StatelessWidget {
         },
       ),
       const SizedBox(height: 16),
-      _tile(Icons.receipt_long_outlined, 'Activity', () => context.push('/activity')),
+      _tile(Icons.edit_outlined, 'Edit profile', () => context.push('/profile/edit')),
+      _tile(Icons.receipt_long_outlined, 'My orders', () => context.push('/activity')),
       _tile(Icons.account_balance_wallet_outlined, 'Wallet', () => context.push('/wallet')),
       _tile(Icons.location_on_outlined, 'Saved addresses', () => context.push('/addresses')),
       _tile(Icons.payment_outlined, 'Payment methods', () => context.push('/payment-methods')),
       _tile(Icons.notifications_none, 'Notifications', () => context.push('/notifications')),
-      _tile(Icons.settings_outlined, 'Settings', () => context.push('/settings')),
       _tile(Icons.support_agent, 'Help & support', () => context.push('/help')),
       _tile(Icons.logout, 'Sign out', () async {
         await SupabaseService.client?.auth.signOut();
