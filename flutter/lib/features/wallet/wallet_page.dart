@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/constants/default_images.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/default_image.dart';
 import '../../services/customer_data_service.dart';
 
 class WalletPage extends StatelessWidget {
@@ -16,6 +18,17 @@ class WalletPage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Wallet'),
+      leading: IconButton(
+        tooltip: 'Back',
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/');
+          }
+        },
+      ),
       actions: [IconButton(onPressed: () => context.go('/wallet'), icon: const Icon(Icons.refresh))],
     ),
     body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -62,10 +75,22 @@ class WalletPage extends StatelessWidget {
           }
           final items = snapshot.data ?? [];
           if (items.isEmpty) {
-            return const Card(child: ListTile(
-              title: Text('No transactions yet'),
-              subtitle: Text('Your wallet activity will appear here.'),
-            ));
+            return Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                const SizedBox(height: 8),
+                DefaultImage(
+                  imageUrl: null,
+                  fallbackUrl: DefaultImages.wallet,
+                  width: double.infinity,
+                  height: 150,
+                ),
+                const ListTile(
+                  title: Text('No transactions yet'),
+                  subtitle: Text('Your wallet activity will appear here.'),
+                ),
+              ]),
+            );
           }
           return Column(children: items.map((transaction) {
             final date = DateTime.tryParse(transaction['created_at']?.toString() ?? '');
