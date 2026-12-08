@@ -5,6 +5,7 @@ import '../../core/constants/default_images.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/default_image.dart';
 import '../../services/customer_data_service.dart';
+import '../../services/cart_store.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -47,7 +48,7 @@ class _HomePageState extends State<HomePage> {
             Text('Lekki, Lagos', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ]),
           actions: [
-            IconButton(onPressed: () => context.push('/cart'), icon: const Icon(Icons.shopping_basket_outlined)),
+            ValueListenableBuilder<List<CartItem>>(valueListenable: CartStore.items, builder: (context, items, _) => IconButton(onPressed: () => context.push('/cart'), icon: Badge(label: Text('${CartStore.count}'), isLabelVisible: CartStore.count > 0, child: const Icon(Icons.shopping_basket_outlined)))),
             IconButton(onPressed: () => context.push('/profile'), icon: const Icon(Icons.person_outline)),
           ],
         ),
@@ -188,7 +189,7 @@ class _HomePageState extends State<HomePage> {
           ],
           onDestinationSelected: (index) {
             if (index == 0) return;
-            if (index == 2) context.push('/wallet');
+            if (index == 1) context.push('/activity');\n            if (index == 2) context.push('/wallet');
             if (index == 3) context.push('/profile');
           },
         ),
