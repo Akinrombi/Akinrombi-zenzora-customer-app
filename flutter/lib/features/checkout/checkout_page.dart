@@ -27,7 +27,7 @@ class _CheckoutPageState extends State<CheckoutPage>{
    final response=await client.functions.invoke('create-customer-order',body:{
     'action':'create','vendor_id':cart.first.vendorId,'items':cart.map((x)=>{'menu_item_id':x.id,'quantity':x.quantity}).toList(),
     'delivery_address':address.text.trim(),'customer_name':name.text.trim(),'customer_phone':phone.text.trim(),
-    'notes':notes.text.trim(),'payment_method':payment,'delivery_lat':pin.latitude,'delivery_lng':pin.longitude,
+    'notes':notes.text.trim(),'payment_method':payment,'delivery_lat':pin.latitude,'delivery_lng':pin.longitude,'promo_code':CartStore.promoCode,
    });
    final data=Map<String,dynamic>.from(response.data as Map);final orderId=data['order_id']?.toString();
    if(orderId==null)throw Exception('The server did not return an order reference.');
