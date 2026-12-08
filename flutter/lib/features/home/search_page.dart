@@ -18,7 +18,7 @@ class _SearchPageState extends State<SearchPage>{
     leading:DefaultImage(imageUrl:x['image_url']?.toString(),fallbackUrl:DefaultImages.shawarma,width:58,height:58),
     title:Text(x['name']?.toString()??'Menu item'),subtitle:Text('₦${x['price']??0} • ${x['store_name']??'Store'}'),
     trailing:IconButton(icon:const Icon(Icons.add_shopping_cart),onPressed:()async{try{await CartStore.add(id:x['id'].toString(),vendorId:x['vendor_id'].toString(),vendorName:x['store_name']?.toString()??'Store',name:x['name'].toString(),price:(x['price'] as num).toDouble(),imageUrl:x['image_url']?.toString());if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to basket')));}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}),
-    onTap:()=>context.push('/vendor/${x['vendor_id']}'),
+    onTap:()=>context.push('/food/${x['id']}'),
   );}))
  ]));
 }
