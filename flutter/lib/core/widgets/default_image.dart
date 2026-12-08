@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../constants/default_images.dart';
 
 /// Shows the requested image and a real photographic fallback instead of
 /// leaving an empty grey image container when a URL is missing or broken.
