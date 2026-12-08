@@ -54,10 +54,11 @@ class _HomePageState extends State<HomePage>{
   ]),
   bottomNavigationBar:NavigationBar(selectedIndex:0,destinations:const[
    NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),
-   NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
+   NavigationDestination(icon:Icon(Icons.explore_outlined),selectedIcon:Icon(Icons.explore),label:'Explore'),
+   NavigationDestination(icon:Icon(Icons.shopping_basket_outlined),label:'Cart'),
    NavigationDestination(icon:Icon(Icons.account_balance_wallet_outlined),label:'Wallet'),
    NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')
-  ],onDestinationSelected:(i){if(i==1)context.push('/activity');if(i==2)context.push('/wallet');if(i==3)context.push('/profile');})
+  ],onDestinationSelected:(i){if(i==1)context.push('/explore');if(i==2)context.push('/cart');if(i==3)context.push('/wallet');if(i==4)context.push('/profile');})
  ));}
 }
 class _Pick extends StatelessWidget{const _Pick(this.title,this.subtitle,this.image,this.category);final String title,subtitle,image,category;
