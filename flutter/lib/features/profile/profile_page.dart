@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/constants/default_images.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_data_service.dart';
 import '../../services/supabase_service.dart';
@@ -9,7 +10,20 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My Profile')),
+    appBar: AppBar(
+      title: const Text('My Profile'),
+      leading: IconButton(
+        tooltip: 'Back',
+        icon: const Icon(Icons.arrow_back),
+        onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/');
+          }
+        },
+      ),
+    ),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       FutureBuilder<Map<String, dynamic>?>(
         future: CustomerDataService.fetchCustomerProfile(),
@@ -21,17 +35,24 @@ class ProfilePage extends StatelessWidget {
               .toString().trim();
           final email = profile?['email']?.toString() ?? user?.email ?? '';
           final avatar = profile?['avatar_url']?.toString() ?? metadata['avatar_url']?.toString();
+          final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : 'A';
           return Card(
             child: ListTile(
               contentPadding: const EdgeInsets.all(16),
-              leading: CircleAvatar(
-                radius: 28,
-                backgroundColor: AppColors.mint,
-                backgroundImage: avatar != null && avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                child: avatar == null || avatar.isEmpty
-                    ? const Icon(Icons.person, color: AppColors.darkGreen)
-                    : null,
-              ),
+              leading: avatar != null && avatar.isNotEmpty
+                  ? CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppColors.mint,
+                      backgroundImage: NetworkImage(avatar),
+                      onBackgroundImageError: (_, __) {},
+                    )
+                  : CircleAvatar(
+                      radius: 28,
+                      backgroundColor: AppColors.green,
+                      child: Text(initial, style: const TextStyle(
+                        color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800,
+                      )),
+                    ),
               title: Text(
                 name.isNotEmpty ? name : 'Your Zenzora account',
                 style: const TextStyle(fontWeight: FontWeight.w700),
@@ -64,7 +85,7 @@ class ProfilePage extends StatelessWidget {
       ),
       const SizedBox(height: 16),
       _tile(Icons.receipt_long_outlined, 'Activity', () {}),
-      _tile(Icons.account_balance_wallet_outlined, 'Wallet', () => context.go('/wallet')),
+      _tile(Icons.account_balance_wallet_outlined, 'Wallet', () => context.push('/wallet')),
       _tile(Icons.location_on_outlined, 'Saved addresses', () {}),
       _tile(Icons.payment_outlined, 'Payment methods', () {}),
       _tile(Icons.notifications_none, 'Notifications', () {}),
