@@ -11,6 +11,7 @@ dependencies:
   flutter_riverpod: ^2.5.1
   go_router: ^14.2.0
   supabase_flutter: ^2.5.6
+  google_sign_in: ^6.2.1
   shared_preferences: ^2.2.3
   cached_network_image: ^3.3.1
   shimmer: ^3.0.0
@@ -21,11 +22,7 @@ dependencies:
   intl: ^0.19.0
   flutter_svg: ^2.0.10
 dependency_overrides:
-  # app_links 6.4.1 uses a Gradle Flutter extension that is not available
-  # in the generated Flutter 3.24.5 Android project. Pin the compatible line
-  # until the Android platform is upgraded and deep-link integration is tested.
   app_links: 6.0.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
