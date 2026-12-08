@@ -54,6 +54,8 @@ class WalletPage extends StatelessWidget {
           );
         },
       ),
+      const SizedBox(height: 12),
+      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: () => context.push('/wallet/topup'), icon: const Icon(Icons.add), label: const Text('Add money'))),
       const SizedBox(height: 22),
       const Text('Recent transactions', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       const SizedBox(height: 8),
