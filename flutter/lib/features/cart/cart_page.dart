@@ -35,7 +35,7 @@ class _CartPageState extends State<CartPage> {
           ]))
         ])))),
         const SizedBox(height:12),
-        Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+        if(CartStore.promoCode!=null)Card(color:AppColors.mint,child:ListTile(leading:const Icon(Icons.local_offer,color:AppColors.darkGreen),title:const Text('Friday Drop discount reserved',style:TextStyle(color:AppColors.darkGreen,fontWeight:FontWeight.w800)),subtitle:Text('Promo: ${CartStore.promoCode}',style:const TextStyle(color:AppColors.darkGreen)))),\n        Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
           Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal'),Text(money.format(CartStore.subtotal),style:const TextStyle(fontWeight:FontWeight.w800))]),
           const SizedBox(height:8),const Text('Delivery fee is calculated from the vendor to your selected delivery pin.',style:TextStyle(fontSize:12,color:AppColors.muted)),
           const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>context.push('/checkout'),style:FilledButton.styleFrom(backgroundColor:AppColors.green,minimumSize:const Size.fromHeight(52)),child:const Text('Continue to checkout')))
