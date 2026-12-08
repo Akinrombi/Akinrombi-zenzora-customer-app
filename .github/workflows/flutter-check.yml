@@ -47,7 +47,16 @@ jobs:
       - name: Generate Android platform project
         run: flutter create --platforms=android --project-name zenzora .
       - name: Allow customer delivery location selection
-        run: sed -i '/<manifest /a\\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />' android/app/src/main/AndroidManifest.xml
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          source = manifest.read_text()
+          permissions = '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\\n'
+          if 'android.permission.ACCESS_FINE_LOCATION' not in source:
+              source = source.replace('    <application', permissions + '    <application', 1)
+          manifest.write_text(source)
+          PY
       - name: Print debug signing fingerprint for Google OAuth setup
         run: cd android && ./gradlew signingReport
       - name: Resolve packages
