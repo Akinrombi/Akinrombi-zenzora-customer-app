@@ -8,8 +8,7 @@ class DefaultImages {
       'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=900&q=85';
   static const wallet =
       'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=900&q=85';
-  static const delivery =
-      'https://images.unsplash.com/photo- delivery-placeholder';
+  static const delivery = restaurant;
   static const meals =
       'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=500&q=80';
   static const groceries =
