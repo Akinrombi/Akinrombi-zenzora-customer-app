@@ -6,12 +6,13 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/default_image.dart';
 import '../../services/customer_data_service.dart';
 import '../../services/cart_store.dart';
+import '../../services/supabase_service.dart';
 
 class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState()=>_HomePageState(); }
 class _HomePageState extends State<HomePage>{
  DateTime? _lastBackPress;
  @override void initState(){super.initState();CartStore.load();}
- void _handleBack(){final now=DateTime.now();if(_lastBackPress!=null&&now.difference(_lastBackPress!)<=const Duration(seconds:2)){SystemNavigator.pop();return;}_lastBackPress=now;ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(const SnackBar(content:Text('Press back again to exit Zenzora'),duration:Duration(seconds:2)));}
+ Future<List<Map<String,dynamic>>> _loadStores() async {\n  if(!SupabaseService.isConfigured)return [];\n  try{return await CustomerDataService.fetchStores();}catch(e){debugPrint('Home stores failed to load: $e');return [];}\n }\n void _handleBack(){final now=DateTime.now();if(_lastBackPress!=null&&now.difference(_lastBackPress!)<=const Duration(seconds:2)){SystemNavigator.pop();return;}_lastBackPress=now;ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(const SnackBar(content:Text('Press back again to exit Zenzora'),duration:Duration(seconds:2)));}
  @override Widget build(BuildContext context){final theme=Theme.of(context).textTheme;return PopScope(canPop:false,onPopInvoked:(didPop){if(!didPop)_handleBack();},child:Scaffold(
   appBar:AppBar(title:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Good day 👋',style:TextStyle(fontSize:13,color:AppColors.muted)),Text('Lekki, Lagos',style:TextStyle(fontSize:17,fontWeight:FontWeight.w700))]),actions:[
    ValueListenableBuilder<List<CartItem>>(valueListenable:CartStore.items,builder:(context,items,_)=>IconButton(onPressed:()=>context.push('/cart'),icon:Badge(isLabelVisible:CartStore.count>0,label:Text('${CartStore.count}'),child:const Icon(Icons.shopping_basket_outlined)))),
@@ -41,7 +42,7 @@ class _HomePageState extends State<HomePage>{
    ]))),
    const SizedBox(height:24),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Near You',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),IconButton(tooltip:'Refresh stores',onPressed:()=>setState((){}),icon:const Icon(Icons.refresh))]),
    const SizedBox(height:10),
-   FutureBuilder<List<Map<String,dynamic>>>(future:CustomerDataService.fetchStores(),builder:(context,s){
+   FutureBuilder<List<Map<String,dynamic>>>(future:_loadStores(),builder:(context,s){
     if(s.connectionState==ConnectionState.waiting)return const Center(child:Padding(padding:EdgeInsets.all(20),child:CircularProgressIndicator()));
     if(s.hasError)return Card(child:ListTile(leading:const Icon(Icons.wifi_off,color:AppColors.muted),title:const Text('Stores are temporarily unavailable.'),subtitle:const Text('Check your connection and tap refresh.'),trailing:IconButton(onPressed:()=>setState((){}),icon:const Icon(Icons.refresh))));
     final stores=s.data??[];if(stores.isEmpty)return const Card(child:ListTile(title:Text('No stores are accepting orders right now.'),subtitle:Text('Please check back soon.')));
