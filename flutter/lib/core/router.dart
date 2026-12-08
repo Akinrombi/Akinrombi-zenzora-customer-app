@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/auth/auth_page.dart';
 import '../features/home/home_page.dart';
+import '../features/home/explore_page.dart';
 import '../features/home/vendor_detail_page.dart';
 import '../features/home/food_detail_page.dart';
 import '../features/home/search_page.dart';
@@ -46,6 +47,7 @@ final appRouter=GoRouter(
  routes:[
   GoRoute(path:'/auth',builder:(_,__)=>const AuthPage()),
   GoRoute(path:'/',builder:(_,__)=>const HomePage()),
+  GoRoute(path:'/explore',builder:(_,__)=>const ExplorePage()),
   GoRoute(path:'/profile',builder:(_,__)=>const ProfilePage()),
   GoRoute(path:'/profile/edit',builder:(_,__)=>const EditProfilePage()),
   GoRoute(path:'/addresses',builder:(_,__)=>const AddressesPage()),
