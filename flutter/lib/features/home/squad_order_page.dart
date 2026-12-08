@@ -8,7 +8,7 @@ import '../../services/supabase_service.dart';
 
 class SquadOrderPage extends StatefulWidget {const SquadOrderPage({super.key});@override State<SquadOrderPage> createState()=>_SquadOrderPageState();}
 class _SquadOrderPageState extends State<SquadOrderPage>{
- final address=TextEditingController(),name=TextEditingController(),phone=TextEditingController(),code=TextEditingController(),notes=TextEditingController();
+ final address=TextEditingController(),name=TextEditingController(),phone=TextEditingController(),code=TextEditingController(),notes=TextEditingController(),latController=TextEditingController(text:'6.5244'),lngController=TextEditingController(text:'3.3792');
  List<Map<String,dynamic>> stores=[],menu=[];String? vendorId,itemId,inviteCode,groupId,error;int quantity=1;bool busy=false;
  @override void initState(){super.initState();_load();}
  Future<void> _load()async{try{stores=await CustomerDataService.fetchStores();final p=await CustomerDataService.fetchCustomerProfile();name.text=p?['full_name']?.toString()??SupabaseService.currentUser?.userMetadata?['full_name']?.toString()??'';phone.text=p?['phone']?.toString()??'';if(mounted)setState((){});}catch(e){if(mounted)setState(()=>error=e.toString());}}
@@ -17,7 +17,7 @@ class _SquadOrderPageState extends State<SquadOrderPage>{
   final store=stores.firstWhere((x)=>x['id'].toString()==vendorId);
   final lat=(store['lat']??store['latitude']) as num?;final lng=(store['lng']??store['longitude']) as num?;
   if(lat==null||lng==null)throw Exception('This store has no map coordinates. Choose another store.');
-  const deliveryLat=6.5244,deliveryLng=3.3792;
+  final deliveryLat=double.parse(latController.text),deliveryLng=double.parse(lngController.text);\n  if(deliveryLat.abs()>90||deliveryLng.abs()>180)throw const FormatException('Delivery coordinates are invalid.');
   final quote=await c.functions.invoke('create-customer-order',body:{'action':'quote','vendor_id':vendorId,'delivery_lat':deliveryLat,'delivery_lng':deliveryLng});
   final q=Map<String,dynamic>.from(quote.data as Map);
   final result=await c.rpc('create_customer_group_order',params:{
@@ -30,7 +30,7 @@ class _SquadOrderPageState extends State<SquadOrderPage>{
   if(mounted)setState(()=>error=null);
  }catch(e){if(mounted)setState(()=>error=e is FunctionException?e.details.toString():e.toString());}finally{if(mounted)setState(()=>busy=false);}}
  Future<void> _join()async{final c=SupabaseService.client;if(c==null)return;if(code.text.trim().isEmpty)return;setState(()=>busy=true);try{final result=await c.rpc('join_customer_group_order',params:{'p_invite_code':code.text.trim().toUpperCase()});final d=Map<String,dynamic>.from(result as Map);groupId=d['id'].toString();inviteCode=d['invite_code'].toString();if(mounted)setState(()=>error=null);}catch(e){if(mounted)setState(()=>error=e.toString());}finally{if(mounted)setState(()=>busy=false);}}
- @override void dispose(){address.dispose();name.dispose();phone.dispose();code.dispose();notes.dispose();super.dispose();}
+ @override void dispose(){address.dispose();name.dispose();phone.dispose();code.dispose();notes.dispose();latController.dispose();lngController.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Squad Order')),body:ListView(padding:const EdgeInsets.all(16),children:[
   const Text('Start a shared basket',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800)),
   const Text('Create a group order, then share the invite code so friends can join and add their food.'),
@@ -41,7 +41,7 @@ class _SquadOrderPageState extends State<SquadOrderPage>{
   Row(children:[const Text('Quantity'),IconButton(onPressed:quantity>1?()=>setState(()=>quantity--):null,icon:const Icon(Icons.remove_circle_outline)),Text('$quantity'),IconButton(onPressed:quantity<30?()=>setState(()=>quantity++):null,icon:const Icon(Icons.add_circle_outline))]),
   TextField(controller:name,decoration:const InputDecoration(labelText:'Your name')),const SizedBox(height:10),
   TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number')),const SizedBox(height:10),
-  TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address')),const SizedBox(height:10),
+  TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address')),const SizedBox(height:10),\n  Row(children:[Expanded(child:TextField(controller:latController,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Delivery latitude'))),const SizedBox(width:10),Expanded(child:TextField(controller:lngController,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Delivery longitude'))]),const SizedBox(height:10),
   TextField(controller:notes,decoration:const InputDecoration(labelText:'Delivery instructions (optional)')),
   const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:_create,style:FilledButton.styleFrom(backgroundColor:AppColors.green),child:busy?const CircularProgressIndicator():const Text('Create squad and invite friends'))),
   const Divider(height:32),const Text('Join a squad',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
