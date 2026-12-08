@@ -23,6 +23,7 @@ import '../features/checkout/checkout_page.dart';
 import '../features/checkout/payment_result_page.dart';
 import '../features/orders/orders_page.dart';
 import '../features/orders/order_detail_page.dart';
+import '../features/orders/review_page.dart';
 import '../services/supabase_service.dart';
 
 class _AuthRefresh extends ChangeNotifier {
@@ -61,6 +62,7 @@ final appRouter=GoRouter(
   GoRoute(path:'/checkout',builder:(_,__)=>const CheckoutPage()),
   GoRoute(path:'/activity',builder:(_,__)=>const OrdersPage()),
   GoRoute(path:'/order/:id',builder:(_,s)=>OrderDetailPage(orderId:s.pathParameters['id']!)),
+  GoRoute(path:'/review/:id',builder:(_,s)=>ReviewPage(orderId:s.pathParameters['id']!)),
   GoRoute(path:'/payment-result/:orderId',builder:(_,s)=>PaymentResultPage(orderId:s.pathParameters['orderId']!,reference:s.uri.queryParameters['reference']??'')),
   GoRoute(path:'/friday-drop',builder:(_,__)=>const FridayDropPage()),
   GoRoute(path:'/squad-order',builder:(_,__)=>const SquadOrderPage()),
