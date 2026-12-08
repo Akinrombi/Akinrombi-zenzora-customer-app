@@ -41,6 +41,19 @@ class CustomerDataService {
     return List<Map<String, dynamic>>.from(result);
   }
 
+  static Future<Map<String, dynamic>?> fetchStore(String vendorId) async {
+    return _client.from('customer_vendors')
+        .select('id, store_name, address, is_open, accepting_orders, store_logo_url, store_type, phone, open_time, close_time')
+        .eq('id', vendorId).maybeSingle();
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchMenuItems(String vendorId) async {
+    final result = await _client.from('menu_items')
+        .select('id, vendor_id, category, name, price, in_stock, description, image_url, product_type, department')
+        .eq('vendor_id', vendorId).eq('in_stock', true).order('category').order('name');
+    return List<Map<String, dynamic>>.from(result);
+  }
+
   static Future<Map<String, dynamic>?> fetchWallet() async {
     final user = _client.auth.currentUser;
     if (user == null) return null;
