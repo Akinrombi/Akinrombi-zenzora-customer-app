@@ -27,6 +27,7 @@ dependencies:
   flutter_svg: ^2.0.10
 dependency_overrides:
   app_links: 6.0.0
+  geolocator_android: 4.6.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
