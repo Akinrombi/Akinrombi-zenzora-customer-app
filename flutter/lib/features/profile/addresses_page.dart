@@ -20,7 +20,7 @@ class _AddressesPageState extends State<AddressesPage>{
   if(s.hasError)return Center(child:Text('Addresses could not load: ${s.error}'));
   final rows=s.data??[];if(rows.isEmpty)return const Center(child:Text('You have not saved a delivery address yet.'));
   return ListView(padding:const EdgeInsets.all(16),children:rows.map((a)=>Card(child:ListTile(
-   leading:const Icon(Icons.location_on_outlined),title:Text(a['label']?.toString()??'Address'),subtitle:Text(a['address']?.toString()??''),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='default'){await CustomerDataService.saveAddress(id:a['id'].toString(),label:a['label'].toString(),address:a['address'].toString(),lat:(a['lat'] as num).toDouble(),lng:(a['lng'] as num).toDouble(),isDefault:true);}else{await CustomerDataService.deleteAddress(a['id'].toString());}if(mounted)setState((){});},itemBuilder:(_)=>[const PopupMenuItem(value:'default',child:Text('Set as default')),const PopupMenuItem(value:'delete',child:Text('Delete'))]),
+   leading:const Icon(Icons.location_on_outlined),title:Text(a['label']?.toString()??'Address'),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='default'){await CustomerDataService.saveAddress(id:a['id'].toString(),label:a['label'].toString(),address:a['address'].toString(),lat:(a['lat'] as num).toDouble(),lng:(a['lng'] as num).toDouble(),isDefault:true);}else{await CustomerDataService.deleteAddress(a['id'].toString());}if(mounted)setState((){});},itemBuilder:(_)=>[const PopupMenuItem(value:'default',child:Text('Set as default')),const PopupMenuItem(value:'delete',child:Text('Delete'))]),
    subtitle:Text('${a['address']}\n${a['is_default']==true?'Default address':''}'),
   ))).toList());
  }));
