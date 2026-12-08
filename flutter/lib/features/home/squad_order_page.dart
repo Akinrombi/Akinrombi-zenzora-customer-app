@@ -17,7 +17,8 @@ class _SquadOrderPageState extends State<SquadOrderPage>{
   final store=stores.firstWhere((x)=>x['id'].toString()==vendorId);
   final lat=(store['lat']??store['latitude']) as num?;final lng=(store['lng']??store['longitude']) as num?;
   if(lat==null||lng==null)throw Exception('This store has no map coordinates. Choose another store.');
-  final deliveryLat=double.parse(latController.text),deliveryLng=double.parse(lngController.text);\n  if(deliveryLat.abs()>90||deliveryLng.abs()>180)throw const FormatException('Delivery coordinates are invalid.');
+  final deliveryLat=double.parse(latController.text),deliveryLng=double.parse(lngController.text);
+  if(deliveryLat.abs()>90||deliveryLng.abs()>180)throw const FormatException('Delivery coordinates are invalid.');
   final quote=await c.functions.invoke('create-customer-order',body:{'action':'quote','vendor_id':vendorId,'delivery_lat':deliveryLat,'delivery_lng':deliveryLng});
   final q=Map<String,dynamic>.from(quote.data as Map);
   final result=await c.rpc('create_customer_group_order',params:{
@@ -41,7 +42,8 @@ class _SquadOrderPageState extends State<SquadOrderPage>{
   Row(children:[const Text('Quantity'),IconButton(onPressed:quantity>1?()=>setState(()=>quantity--):null,icon:const Icon(Icons.remove_circle_outline)),Text('$quantity'),IconButton(onPressed:quantity<30?()=>setState(()=>quantity++):null,icon:const Icon(Icons.add_circle_outline))]),
   TextField(controller:name,decoration:const InputDecoration(labelText:'Your name')),const SizedBox(height:10),
   TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number')),const SizedBox(height:10),
-  TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address')),const SizedBox(height:10),\n  Row(children:[Expanded(child:TextField(controller:latController,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Delivery latitude'))),const SizedBox(width:10),Expanded(child:TextField(controller:lngController,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Delivery longitude'))]),const SizedBox(height:10),
+  TextField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address')),const SizedBox(height:10),
+  Row(children:[Expanded(child:TextField(controller:latController,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Delivery latitude'))),const SizedBox(width:10),Expanded(child:TextField(controller:lngController,keyboardType:const TextInputType.numberWithOptions(decimal:true,signed:true),decoration:const InputDecoration(labelText:'Delivery longitude'))]),const SizedBox(height:10),
   TextField(controller:notes,decoration:const InputDecoration(labelText:'Delivery instructions (optional)')),
   const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:_create,style:FilledButton.styleFrom(backgroundColor:AppColors.green),child:busy?const CircularProgressIndicator():const Text('Create squad and invite friends'))),
   const Divider(height:32),const Text('Join a squad',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18)),
