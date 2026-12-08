@@ -217,11 +217,17 @@ class _Pick extends StatelessWidget {
             width: double.infinity,
           )),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-            ]),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
+            ),
           ),
         ],
       ),
@@ -249,7 +255,8 @@ class _Category extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 5),
-      Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
     ]),
   );
 }
