@@ -12,7 +12,11 @@ class HomePage extends StatefulWidget { const HomePage({super.key}); @override S
 class _HomePageState extends State<HomePage>{
  DateTime? _lastBackPress;
  @override void initState(){super.initState();CartStore.load();}
- Future<List<Map<String,dynamic>>> _loadStores() async {\n  if(!SupabaseService.isConfigured)return [];\n  try{return await CustomerDataService.fetchStores();}catch(e){debugPrint('Home stores failed to load: $e');return [];}\n }\n void _handleBack(){final now=DateTime.now();if(_lastBackPress!=null&&now.difference(_lastBackPress!)<=const Duration(seconds:2)){SystemNavigator.pop();return;}_lastBackPress=now;ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(const SnackBar(content:Text('Press back again to exit Zenzora'),duration:Duration(seconds:2)));}
+ Future<List<Map<String,dynamic>>> _loadStores() async {
+  if(!SupabaseService.isConfigured)return [];
+  try{return await CustomerDataService.fetchStores();}catch(e){debugPrint('Home stores failed to load: $e');return [];}
+ }
+ void _handleBack(){final now=DateTime.now();if(_lastBackPress!=null&&now.difference(_lastBackPress!)<=const Duration(seconds:2)){SystemNavigator.pop();return;}_lastBackPress=now;ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(const SnackBar(content:Text('Press back again to exit Zenzora'),duration:Duration(seconds:2)));}
  @override Widget build(BuildContext context){final theme=Theme.of(context).textTheme;return PopScope(canPop:false,onPopInvoked:(didPop){if(!didPop)_handleBack();},child:Scaffold(
   appBar:AppBar(title:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Good day 👋',style:TextStyle(fontSize:13,color:AppColors.muted)),Text('Lekki, Lagos',style:TextStyle(fontSize:17,fontWeight:FontWeight.w700))]),actions:[
    ValueListenableBuilder<List<CartItem>>(valueListenable:CartStore.items,builder:(context,items,_)=>IconButton(onPressed:()=>context.push('/cart'),icon:Badge(isLabelVisible:CartStore.count>0,label:Text('${CartStore.count}'),child:const Icon(Icons.shopping_basket_outlined)))),
