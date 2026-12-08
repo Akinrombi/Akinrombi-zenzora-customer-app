@@ -38,14 +38,15 @@ class CustomerDataService {
     return List<Map<String,dynamic>>.from(result);
   }
   static Future<List<Map<String,dynamic>>> searchMenu(String query,{String? category}) async {
-    var request=_client.from('menu_items').select('id,vendor_id,name,price,image_url,category,product_type,in_stock').eq('in_stock',true);
-    if(category!=null&&category.isNotEmpty)request=request.eq('product_type',category);
-    request=request.ilike('name','%$query%').limit(60);
-    final rows=List<Map<String,dynamic>>.from(await request);
+    final normalized=query.trim();
+    var builder=_client.from('menu_items').select('id,vendor_id,name,price,image_url,category,product_type,in_stock').eq('in_stock',true);
+    if(category!=null&&category.isNotEmpty)builder=builder.eq('product_type',category);
+    final raw=await builder.ilike('name','%$normalized%').limit(60);
+    final rows=List<Map<String,dynamic>>.from(raw);
     final ids=rows.map((e)=>e['vendor_id'].toString()).toSet().toList();
     if(ids.isEmpty)return [];
     final stores=List<Map<String,dynamic>>.from(await _client.from('customer_vendors').select('id,store_name,accepting_orders').inFilter('id',ids));
-    final byId={for(final s in stores)s['id'].toString():s};
+    final byId={for(final store in stores)store['id'].toString():store};
     return rows.where((e)=>byId[e['vendor_id'].toString()]?['accepting_orders']==true).map((e)=>{...e,'store_name':byId[e['vendor_id'].toString()]?['store_name']??'Zenzora store'}).toList();
   }
   static Future<Map<String,dynamic>?> fetchWallet() async {
