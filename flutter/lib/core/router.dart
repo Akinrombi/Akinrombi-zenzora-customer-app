@@ -45,6 +45,7 @@ final appRouter=GoRouter(
   return null;
  },
  routes:[
+  GoRoute(path:'/callback',builder:(_,__)=>const Scaffold(body:Center(child:CircularProgressIndicator()))),
   GoRoute(path:'/auth',builder:(_,__)=>const AuthPage()),
   GoRoute(path:'/',builder:(_,__)=>const HomePage()),
   GoRoute(path:'/explore',builder:(_,__)=>const ExplorePage()),
