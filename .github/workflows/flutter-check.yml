@@ -56,6 +56,18 @@ jobs:
           if 'android.permission.ACCESS_FINE_LOCATION' not in source:
               source = source.replace('    <application', permissions + '    <application', 1)
           manifest.write_text(source)
+          # Route Paystack's custom-scheme redirect back into the installed Flutter app.
+          if 'android:scheme="zenzora"' not in source:
+              callback_filter = '''
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="zenzora" android:host="payment" android:pathPrefix="/callback" />
+                      </intent-filter>
+              '''
+              source = source.replace('        </activity>', callback_filter + '\\n        </activity>', 1)
+          manifest.write_text(source)
           PY
       - name: Print debug signing fingerprint for Google OAuth setup
         run: |
