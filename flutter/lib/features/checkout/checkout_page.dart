@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/cart_store.dart';
 import '../../services/customer_data_service.dart';
@@ -33,10 +34,15 @@ class _CheckoutPageState extends State<CheckoutPage>{
    if(orderId==null)throw Exception('The server did not return an order reference.');
    await CartStore.clear();
    if(payment=='paystack'){
-    final init=await client.functions.invoke('paystack-initialize',body:{'order_id':orderId});
-    final p=Map<String,dynamic>.from(init.data as Map);final url=Uri.parse(p['authorization_url'].toString());
+    final init=await client.functions.invoke('paystack-initialize',body:{'order_id':orderId,'platform':'native'});
+    final p=Map<String,dynamic>.from(init.data as Map);
+    final paymentReference=p['reference'].toString();
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('zenzora_pending_order_id',orderId);
+    await prefs.setString('zenzora_pending_order_reference',paymentReference);
+    final url=Uri.parse(p['authorization_url'].toString());
     if(!await launchUrl(url,mode:LaunchMode.externalApplication))throw Exception('Could not open Paystack checkout.');
-    if(mounted)context.go('/payment-result/$orderId?reference=${Uri.encodeComponent(p['reference'].toString())}');
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in Paystack. Zenzora will reopen automatically when payment returns.')));
    }else if(mounted){context.go('/order/$orderId');}
   }on FunctionException catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.details?.toString()??e.reasonPhrase??'Order failed')));}
   catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
