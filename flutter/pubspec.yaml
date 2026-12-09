@@ -27,6 +27,9 @@ dependencies:
   flutter_svg: ^2.0.10
 dependency_overrides:
   app_links: 6.0.0
+  # geolocator_android 4.6.2 uses Flutter Gradle properties unavailable
+  # in the Flutter 3.24.5 build image. Pin the compatible patch release.
+  geolocator_android: 4.6.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
