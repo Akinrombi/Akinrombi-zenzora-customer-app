@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,11 +38,80 @@ Future<void> main() async {
   );
 }
 
-class ZenzoraApp extends ConsumerWidget {
+class ZenzoraApp extends ConsumerStatefulWidget {
   const ZenzoraApp({super.key});
+  @override
+  ConsumerState<ZenzoraApp> createState() => _ZenzoraAppState();
+}
+
+class _ZenzoraAppState extends ConsumerState<ZenzoraApp> {
+  final AppLinks _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSubscription;
+  final Set<String> _handledReferences = <String>{};
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _linkSubscription = _appLinks.uriLinkStream.listen(_handlePaymentLink);
+    _appLinks.getInitialLink().then((uri) {
+      if (uri != null) _handlePaymentLink(uri);
+    }).catchError((_) {});
+  }
+
+  Future<void> _handlePaymentLink(Uri uri) async {
+    if (uri.scheme != 'zenzora' || uri.host != 'payment') return;
+    final reference = uri.queryParameters['reference'] ??
+        uri.queryParameters['trxref'];
+    final type = uri.queryParameters['type'] ?? 'order';
+    if (reference == null || reference.isEmpty ||
+        !_handledReferences.add(reference)) return;
+    final prefs = await SharedPreferences.getInstance();
+    final client = Supabase.instance.client;
+    try {
+      if (type == 'wallet') {
+        final result = await client.functions.invoke('wallet-paystack',
+            body: {'action': 'verify', 'reference': reference});
+        final data = Map<String, dynamic>.from(result.data as Map);
+        if (data['success'] == true) {
+          await prefs.remove('zenzora_pending_wallet_reference');
+          if (mounted) appRouter.go('/wallet');
+        } else {
+          _handledReferences.remove(reference);
+        }
+      } else if (type == 'order') {
+        final orderId = uri.queryParameters['order_id'] ??
+            prefs.getString('zenzora_pending_order_id');
+        final expectedReference =
+            prefs.getString('zenzora_pending_order_reference');
+        if (orderId == null ||
+            (expectedReference != null && expectedReference != reference)) {
+          _handledReferences.remove(reference);
+          return;
+        }
+        final result = await client.functions.invoke('paystack-verify',
+            body: {'reference': reference});
+        final data = Map<String, dynamic>.from(result.data as Map);
+        if (data['success'] == true) {
+          await prefs.remove('zenzora_pending_order_id');
+          await prefs.remove('zenzora_pending_order_reference');
+          if (mounted) appRouter.go('/order/$orderId');
+        } else {
+          _handledReferences.remove(reference);
+        }
+      }
+    } catch (_) {
+      _handledReferences.remove(reference);
+    }
+  }
+
+  @override
+  void dispose() {
+    _linkSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
