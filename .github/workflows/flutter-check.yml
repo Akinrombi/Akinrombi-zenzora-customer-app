@@ -60,8 +60,9 @@ jobs:
           settings.write_text(text)
           app = Path('android/app/build.gradle')
           text = app.read_text()
-          text = text.replace("namespace \"com.example.zenzora\"", "namespace \"com.zenzora.customer\"")
-          text = text.replace("applicationId \"com.example.zenzora\"", "applicationId \"com.zenzora.customer\"")
+          import re
+          text = re.sub(r'namespace\\s*=\\s*["\\'][^"\\']+["\\']', 'namespace = "com.zenzora.customer"', text, count=1)
+          text = re.sub(r'applicationId\\s*=\\s*["\\'][^"\\']+["\\']', 'applicationId = "com.zenzora.customer"', text, count=1)
           text = text.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = 35")
           if 'com.google.gms.google-services' not in text:
               text = text.replace('plugins {', "plugins {" + chr(10) + "    id 'com.google.gms.google-services'", 1)
