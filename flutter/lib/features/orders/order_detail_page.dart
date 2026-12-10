@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/supabase_service.dart';
 import '../../services/customer_data_service.dart';
 
@@ -18,15 +16,11 @@ class OrderDetailPage extends StatefulWidget {
 class _OrderDetailPageState extends State<OrderDetailPage> {
  Map<String,dynamic>? order;
  StreamSubscription<List<Map<String,dynamic>>>? _subscription;
- final FlutterTts _tts=FlutterTts();
  String? _lastStatus;
- bool _voiceEnabled=true;
  bool _loading=true;
 
  @override void initState(){super.initState();_start();}
  Future<void> _start() async {
-  final prefs=await SharedPreferences.getInstance();
-  _voiceEnabled=prefs.getBool('customer_voice_updates_enabled')??true;
   try {
    final initial=await CustomerDataService.fetchOrder(widget.orderId);
    if(!mounted)return;
@@ -57,10 +51,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
  }
  Future<void> _announce(String? status) async {
   final message=_messageFor(status);if(message==null)return;
-  if(_voiceEnabled){try{await _tts.setLanguage('en-NG');}catch(_){try{await _tts.setLanguage('en-US');}catch(__){}}try{await _tts.setSpeechRate(0.48);await _tts.speak(message);}catch(_){}}
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),duration:const Duration(seconds:5)));
  }
- @override void dispose(){_subscription?.cancel();_tts.stop();super.dispose();}
+ @override void dispose(){_subscription?.cancel();super.dispose();}
 
  @override Widget build(BuildContext context) {
   if(_loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
