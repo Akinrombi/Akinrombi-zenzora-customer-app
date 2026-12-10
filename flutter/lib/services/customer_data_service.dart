@@ -88,6 +88,18 @@ class CustomerDataService {
     final user=_client.auth.currentUser;if(user==null)return [];
     return List<Map<String,dynamic>>.from(await _client.from('customer_notifications').select('id,title,message,notification_type,related_order_id,is_read,created_at').eq('customer_id',user.id).order('created_at',ascending:false).limit(50));
   }
+  static Stream<List<Map<String,dynamic>>> watchNotifications() {
+    final user=_client.auth.currentUser;
+    if(user==null)return const Stream.empty();
+    return _client.from('customer_notifications')
+      .stream(primaryKey:['id'])
+      .eq('customer_id',user.id)
+      .map((rows){
+        final sorted=List<Map<String,dynamic>>.from(rows);
+        sorted.sort((a,b)=>(b['created_at']?.toString()??'').compareTo(a['created_at']?.toString()??''));
+        return sorted.take(50).toList();
+      });
+  }
   static Future<void> markNotificationRead(String id) async {
     final user=_client.auth.currentUser;if(user==null)return;
     await _client.from('customer_notifications').update({'is_read':true}).eq('id',id).eq('customer_id',user.id);
