@@ -48,6 +48,7 @@ jobs:
         run: flutter create --platforms=android --project-name zenzora .
       - name: Configure Firebase Cloud Messaging for Android
         run: |
+          echo "Configuring Zenzora Customer Firebase Android package"
           mkdir -p android/app
           cp firebase/google-services.json android/app/google-services.json
           python - <<'PY'
