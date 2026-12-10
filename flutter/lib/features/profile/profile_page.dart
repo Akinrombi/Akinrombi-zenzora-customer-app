@@ -85,6 +85,8 @@ class ProfilePage extends StatelessWidget {
         },
       ),
       const SizedBox(height: 16),
+      const _VoiceUpdatesSetting(),
+      const SizedBox(height: 8),
       _tile(Icons.edit_outlined, 'Edit profile', () => context.push('/profile/edit')),
       _tile(Icons.receipt_long_outlined, 'My orders', () => context.push('/activity')),
       _tile(Icons.account_balance_wallet_outlined, 'Wallet', () => context.push('/wallet')),
@@ -124,4 +126,20 @@ class _InitialAvatar extends StatelessWidget {
       color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800,
     )),
   );
+}
+
+class _VoiceUpdatesSetting extends StatefulWidget {
+ const _VoiceUpdatesSetting();
+ @override State<_VoiceUpdatesSetting> createState()=>_VoiceUpdatesSettingState();
+}
+class _VoiceUpdatesSettingState extends State<_VoiceUpdatesSetting> {
+ bool enabled=true;bool loaded=false;
+ @override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState((){enabled=p.getBool('customer_voice_updates_enabled')??true;loaded=true;});});}
+ @override Widget build(BuildContext context)=>Card(child:SwitchListTile(
+  secondary:const Icon(Icons.record_voice_over,color:AppColors.green),
+  title:const Text('Voice order updates'),
+  subtitle:const Text('Hear order progress in Nigerian Pidgin'),
+  value:enabled,
+  onChanged:loaded?(v)async{setState(()=>enabled=v);final p=await SharedPreferences.getInstance();await p.setBool('customer_voice_updates_enabled',v);}:null,
+ ));
 }
