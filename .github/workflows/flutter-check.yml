@@ -55,20 +55,20 @@ jobs:
           settings = Path('android/settings.gradle')
           text = settings.read_text()
           if 'com.google.gms.google-services' not in text:
-              text = text.replace('plugins {', "plugins {\\n    id 'com.google.gms.google-services' version '4.4.2' apply false", 1)
+              text = text.replace('plugins {', "plugins {\n    id 'com.google.gms.google-services' version '4.4.2' apply false", 1)
           settings.write_text(text)
           app = Path('android/app/build.gradle')
           text = app.read_text()
           if 'com.google.gms.google-services' not in text:
-              text = text.replace('plugins {', "plugins {\\n    id 'com.google.gms.google-services'", 1)
+              text = text.replace('plugins {', "plugins {\n    id 'com.google.gms.google-services'", 1)
           app.write_text(text)
           manifest = Path('android/app/src/main/AndroidManifest.xml')
           text = manifest.read_text()
           if 'android.permission.POST_NOTIFICATIONS' not in text:
-              text = text.replace('    <application', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\\n    <application', 1)
+              text = text.replace('    <application', '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application', 1)
           if 'com.google.firebase.messaging.default_notification_channel_id' not in text:
               text = text.replace('    <application', '    <application', 1)
-              text = text.replace('        </application>', '            <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="com.zenzora.customer.orders" />\\n        </application>', 1)
+              text = text.replace('        </application>', '            <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="com.zenzora.customer.orders" />\n        </application>', 1)
           manifest.write_text(text)
           PY
       - name: Allow customer delivery location selection
@@ -91,7 +91,7 @@ jobs:
                           <data android:scheme="zenzora" android:host="payment" android:pathPrefix="/callback" />
                       </intent-filter>
               '''
-              source = source.replace('        </activity>', callback_filter + '\\n        </activity>', 1)
+              source = source.replace('        </activity>', callback_filter + '\n        </activity>', 1)
           manifest.write_text(source)
           PY
       - name: Print debug signing fingerprint for Google OAuth setup
