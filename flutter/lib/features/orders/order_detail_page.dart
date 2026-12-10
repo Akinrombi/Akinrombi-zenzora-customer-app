@@ -57,7 +57,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
  }
  Future<void> _announce(String? status) async {
   final message=_messageFor(status);if(message==null)return;
-  if(_voiceEnabled){try{await _tts.setLanguage('en-NG');await _tts.setSpeechRate(0.48);await _tts.speak(message);}catch(_){}}
+  if(_voiceEnabled){try{await _tts.setLanguage('en-NG');}catch(_){try{await _tts.setLanguage('en-US');}catch(__){}}try{await _tts.setSpeechRate(0.48);await _tts.speak(message);}catch(_){}}
   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message),duration:const Duration(seconds:5)));
  }
  @override void dispose(){_subscription?.cancel();_tts.stop();super.dispose();}
