@@ -54,7 +54,7 @@ class _ZenzoraAppState extends ConsumerState<ZenzoraApp> {
   void initState() {
     super.initState();
     _linkSubscription = _appLinks.uriLinkStream.listen(_handlePaymentLink);
-    if (AppConstants.firebaseEnabled && Supabase.instance.isInitialized) {
+    if (AppConstants.firebaseEnabled && AppConstants.supabaseUrl.isNotEmpty && AppConstants.supabaseAnonKey.isNotEmpty) {
       PushNotificationService.initialize(
         onOrderTap: (orderId) => appRouter.go('/order/$orderId'),
       ).catchError((error) {
