@@ -40,11 +40,18 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
  }
  String? _messageFor(String? status){
   switch(status){
-   case 'preparing': return 'Vendor don accept your order, e dey prepare am';
+   case 'accepted':
+   case 'vendor_accepted': return 'Vendor don accept your order. Dem go soon start prepare am.';
+   case 'preparing': return 'Your food don enter kitchen. Vendor dey prepare am.';
    case 'ready_for_pickup':
-   case 'ready_for_rider': return 'Your food don ready, rider dey come';
-   case 'picked_up': return 'Rider don pick your food, e dey road';
-   case 'delivered': return 'Your food don land, enjoy!';
+   case 'ready_for_rider': return 'Your food don ready. We dey arrange rider pickup.';
+   case 'rider_accepted': return 'Rider don accept this delivery and dey come for your order.';
+   case 'arrived_at_vendor':
+   case 'arrived_pickup': return 'Rider don reach the vendor to collect your order.';
+   case 'picked_up': return 'Rider don pick your order. E dey come your way.';
+   case 'on_the_way': return 'Your order don leave the vendor. Rider dey bring am come.';
+   case 'arrived_at_customer': return 'Rider don reach your delivery address. Abeg meet the rider.';
+   case 'delivered': return 'Your order don land. Enjoy your food!';
    case 'cancelled': return 'Your order don cancel. Please contact Zenzora support.';
    default:return null;
   }
