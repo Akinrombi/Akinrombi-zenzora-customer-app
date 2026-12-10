@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:app_links/app_links.dart';
+import 'services/push_notification_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,13 @@ class _ZenzoraAppState extends ConsumerState<ZenzoraApp> {
   void initState() {
     super.initState();
     _linkSubscription = _appLinks.uriLinkStream.listen(_handlePaymentLink);
+    if (AppConstants.firebaseEnabled && Supabase.instance.isInitialized) {
+      PushNotificationService.initialize(
+        onOrderTap: (orderId) => appRouter.go('/order/$orderId'),
+      ).catchError((error) {
+        debugPrint('Push notification setup failed: $error');
+      });
+    }
     _appLinks.getInitialLink().then((uri) {
       if (uri != null) _handlePaymentLink(uri);
     }).catchError((_) {});
