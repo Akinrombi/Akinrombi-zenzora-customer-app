@@ -14,15 +14,27 @@ final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Never let a remote configuration problem prevent the app's first screen
+  // from appearing. Auth and data screens already handle an unconfigured client.
   if (AppConstants.supabaseUrl.isNotEmpty && AppConstants.supabaseAnonKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: AppConstants.supabaseUrl,
-      anonKey: AppConstants.supabaseAnonKey,
-    );
+    try {
+      await Supabase.initialize(
+        url: AppConstants.supabaseUrl,
+        anonKey: AppConstants.supabaseAnonKey,
+      );
+    } catch (error, stackTrace) {
+      debugPrint('Supabase startup initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
-  final preferences = await SharedPreferences.getInstance();
-  final savedDarkMode = preferences.getBool('dark_mode');
+  bool? savedDarkMode;
+  try {
+    final preferences = await SharedPreferences.getInstance();
+    savedDarkMode = preferences.getBool('dark_mode');
+  } catch (error) {
+    debugPrint('Preferences startup read failed: $error');
+  }
   runApp(
     ProviderScope(
       overrides: [
