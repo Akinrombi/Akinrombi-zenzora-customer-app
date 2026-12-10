@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -28,7 +26,7 @@ class PushNotificationService {
   static Future<void> initialize({
     required void Function(String orderId) onOrderTap,
   }) async {
-    if (_initialized || kIsWeb || !Platform.isAndroid) return;
+    if (_initialized || kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(zenzoraFirebaseBackgroundHandler);
 
