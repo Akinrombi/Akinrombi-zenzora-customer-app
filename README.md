@@ -7,8 +7,8 @@ Mobile-first customer web app for food ordering, groceries/everyday delivery, an
 2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (use the Supabase publishable key; never put a service-role key in the browser).
 3. Run `npm install`, then `npm run dev`.
 
-## Google sign-in
-In Google Cloud Console, create an OAuth 2.0 Client ID of type Web application. Add this Authorized redirect URI exactly: https://glkutdkwbrjpiuqcmgwe.supabase.co/auth/v1/callback. In Supabase Dashboard → Authentication → Providers → Google, enable Google and enter that Client ID and Client Secret. In Supabase Dashboard → Authentication → URL Configuration, set the Site URL to https://zenzora-customer.onrender.com and add https://zenzora-customer.onrender.com/** and http://localhost:5173/** to the Redirect URLs. Do not commit or share the Client Secret. Google OAuth credentials are not stored in this repository.
+## Authentication
+Customer accounts use email and password through Supabase Auth. Google sign-in is not included in the customer app.
 
 ## Deployment
 Build with `npm ci && npm run build`; publish the `dist` directory. Configure the two Vite environment variables in the hosting provider.
