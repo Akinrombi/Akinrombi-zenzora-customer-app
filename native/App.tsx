@@ -119,18 +119,6 @@ export default function App(){
    }
   };
 
-  const unregisterPushToken=async()=>{
-   if(!registeredUserId||!registeredToken)return;
-   try{
-    await supabase.from('customer_fcm_tokens').delete().eq('user_id',registeredUserId).eq('token',registeredToken);
-   }catch(error){
-    console.warn('Push-token cleanup failed.',error);
-   }finally{
-    registeredUserId=null;
-    registeredToken=null;
-   }
-  };
-
   supabase.auth.getSession().then(({data})=>{
    if(!alive)return;
    setSession(data.session);
@@ -191,7 +179,23 @@ export default function App(){
   await supabase.from('customer_profiles').upsert({id:uid,full_name:next.full_name,email:next.email,avatar_url:next.avatar_url||null},{onConflict:'id'});
  }
  async function auth(){if(!supabase)return;setBusy(true);try{if(authMode==='signup'){const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:fullName.trim(),role:'customer'}}});if(error)throw error;if(!data.session)Alert.alert('Confirm your email','Check your inbox to finish creating your ZENZORA account.');}else{const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;}}catch(e:any){Alert.alert('Account error',errText(e));}finally{setBusy(false);}}
- async function signOut(){await supabase?.auth.signOut();setCart([]);setSelectedVendor(null);setTab('home');}
+ async function signOut(){
+  if(supabase&&Platform.OS==='android'){
+   try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(session?.user.id){
+     const deviceToken=await Notifications.getDevicePushTokenAsync();
+     const token=String(deviceToken.data??'');
+     if(token){
+      const {error}=await supabase.from('customer_fcm_tokens').delete().eq('user_id',session.user.id).eq('token',token);
+      if(error)console.warn('Could not remove the signed-out device token.',error);
+     }
+    }
+   }catch(error){console.warn('Device-token cleanup skipped during sign-out.',error);}
+  }
+  await supabase?.auth.signOut();
+  setCart([]);setSelectedVendor(null);setTab('home');
+ }
  async function locate(setPoint:(p:Point)=>void,setAddress:(s:string)=>void){try{const p=await Location.requestForegroundPermissionsAsync();if(p.status!=='granted')throw new Error('Allow location access while using ZENZORA.');const pos=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});let label='Lagos, Nigeria';try{const places=await Location.reverseGeocodeAsync({latitude:pos.coords.latitude,longitude:pos.coords.longitude});const place=places?.[0];const area=place?.district||place?.subregion||place?.name;const city=place?.city||place?.subregion||place?.region;const readable=[area,city].filter((v,i,a)=>!!v&&a.indexOf(v)===i).join(', ');if(readable)label=readable+(place?.country&&place.country!=='Nigeria'?', '+place.country:'');}catch{}setPoint({lat:pos.coords.latitude,lng:pos.coords.longitude,label});setAddress(label);}catch(e:any){Alert.alert('Location unavailable',errText(e));}}
  async function searchPlaces(q:string,which:'delivery'|'pickup'|'destination'|'packagePickup'|'packageDropoff'){if(q.trim().length<3){Alert.alert('Search location','Enter at least 3 characters.');return;}try{const response=await fetch('https://photon.komoot.io/api/?q='+encodeURIComponent(q+', Nigeria')+'&limit=6&lang=en&lat=6.5244&lon=3.3792');if(!response.ok)throw new Error('Location search is unavailable.');const data=await response.json();const results=(data.features||[]).map((f:any)=>{const p=f.properties||{},[lng,lat]=f.geometry.coordinates;return{label:[p.name,p.street,p.district,p.city||p.locality,p.state].filter(Boolean).join(', ')||q,lat:Number(lat),lng:Number(lng)};});const setter:any={delivery:setDeliveryResults,pickup:setPickupResults,destination:setDestinationResults,packagePickup:setDeliveryResults,packageDropoff:setDestinationResults};setter[which](results);if(!results.length)Alert.alert('No places found','Try a street, estate, area or landmark.');}catch(e:any){Alert.alert('Location search',errText(e));}}
  function selectPlace(p:any,which:'delivery'|'pickup'|'destination'|'packagePickup'|'packageDropoff'){const point={lat:p.lat,lng:p.lng,label:p.label};if(which==='delivery'){setDeliveryPoint(point);setDeliveryAddress(p.label);setDeliveryResults([]);}if(which==='pickup'){setPickupPoint(point);setPickup(p.label);setPickupResults([]);setRideQuote(null);}if(which==='destination'){setDestinationPoint(point);setDestination(p.label);setDestinationResults([]);setRideQuote(null);}if(which==='packagePickup'){setPackagePickupPoint(point);setPackagePickup(p.label);setDeliveryResults([]);}if(which==='packageDropoff'){setPackageDropoffPoint(point);setPackageDropoff(p.label);setDestinationResults([]);}}
