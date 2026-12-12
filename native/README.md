@@ -10,6 +10,12 @@ This is a separate React Native / Expo Android application. It does not load the
 - Ride fare quotes, ride requests, cash/Paystack/wallet payment choices and ride activity.
 - Package delivery request with recipient details, pickup/drop-off location, photo upload and required safety declarations.
 - Wallet balance/top-up, order and ride history, profile editing and account-deletion request.
+- Android Firebase push-token registration, foreground notifications and order-notification tap handling.
+
+## Push notification setup
+The Android app uses Firebase Cloud Messaging through Expo Notifications. The Firebase Android client configuration is in `google-services.json`; the app stores device tokens in `customer_fcm_tokens`. The Supabase database trigger forwards new customer notifications to `send-customer-push`.
+
+Before real push delivery can work, add `FIREBASE_SERVICE_ACCOUNT_JSON` in Supabase Dashboard → Edge Functions → Secrets. Use the Firebase service-account JSON for project `zenzora-9b10c`. Keep the private key in Supabase Secrets only; do not commit it or paste it into chat.
 
 ## Local setup
 1. Use Node.js 20.19.4 or newer.
@@ -25,5 +31,4 @@ The GitHub Actions workflow builds a bundled release-mode APK for device testing
 - Location search uses Photon/OpenStreetMap geocoding and route quotes use the existing ZENZORA server-side functions. Verify location accuracy and service coverage in each launch area.
 - Paystack opens in the phone browser. After returning to ZENZORA, use the in-app payment verification action; never treat a browser return alone as proof of payment.
 - Package delivery requires the existing `package-photos` storage bucket and its ownership policies.
-- Google OAuth requires the redirect URL above to be allowlisted in Supabase.
 - A successful APK build does not prove all live services work or guarantee Play Store approval.
