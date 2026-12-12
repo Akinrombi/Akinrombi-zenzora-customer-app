@@ -71,9 +71,12 @@ class _ZenzoraAppState extends ConsumerState<ZenzoraApp> {
     if (AppConstants.firebaseEnabled && AppConstants.supabaseUrl.isNotEmpty && AppConstants.supabaseAnonKey.isNotEmpty) {
       PushNotificationService.initialize(
         onOrderTap: (orderId) => appRouter.go('/order/$orderId'),
-      ).catchError((error) {
-        debugPrint('Push notification setup failed: $error');
+      ).catchError((error, stackTrace) {
+        debugPrint('Push notification setup failed without blocking the customer app: $error');
+        debugPrintStack(stackTrace: stackTrace);
       });
+    } else {
+      debugPrint('Customer startup diagnostic: Firebase push initialization is disabled for this build.');
     }
     _appLinks.getInitialLink().then((uri) {
       if (uri != null) _handlePaymentLink(uri);
