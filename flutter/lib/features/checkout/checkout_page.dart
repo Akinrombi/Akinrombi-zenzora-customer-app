@@ -30,22 +30,37 @@ class _CheckoutPageState extends State<CheckoutPage>{
     'delivery_address':address.text.trim(),'customer_name':name.text.trim(),'customer_phone':phone.text.trim(),
     'notes':notes.text.trim(),'payment_method':payment,'delivery_lat':pin.latitude,'delivery_lng':pin.longitude,'promo_code':CartStore.promoCode,
    });
-   final data=Map<String,dynamic>.from(response.data as Map);final orderId=data['order_id']?.toString();
-   if(orderId==null)throw Exception('The server did not return an order reference.');
-   await CartStore.clear();
+   final payload=response.data;
+   if(payload is! Map)throw Exception('The order service returned an invalid response.');
+   final data=Map<String,dynamic>.from(payload);
+   if(data['success']==false)throw Exception(data['error']?.toString()??'The order could not be created.');
+   final orderId=data['order_id']?.toString();
+   if(orderId==null||orderId.isEmpty)throw Exception('The server did not return an order reference.');
    if(payment=='paystack'){
     final init=await client.functions.invoke('paystack-initialize',body:{'order_id':orderId,'platform':'native'});
+    if(init.data is! Map)throw Exception('Paystack returned an invalid checkout response.');
     final p=Map<String,dynamic>.from(init.data as Map);
-    final paymentReference=p['reference'].toString();
+    final paymentReference=p['reference']?.toString()??'';
+    final url=Uri.tryParse(p['authorization_url']?.toString()??'');
+    if(paymentReference.isEmpty||url==null||url.scheme!='https'||url.host.isEmpty){
+      throw Exception(p['error']?.toString()??'Paystack did not return a valid secure checkout link.');
+    }
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString('zenzora_pending_order_id',orderId);
     await prefs.setString('zenzora_pending_order_reference',paymentReference);
-    final url=Uri.parse(p['authorization_url'].toString());
-    if(!await launchUrl(url,mode:LaunchMode.externalApplication))throw Exception('Could not open Paystack checkout.');
+    if(!await launchUrl(url,mode:LaunchMode.externalApplication)){
+      await prefs.remove('zenzora_pending_order_id');
+      await prefs.remove('zenzora_pending_order_reference');
+      throw Exception('Could not open Paystack checkout. Your basket has been kept.');
+    }
+    await CartStore.clear();
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete payment in Paystack. Zenzora will reopen automatically when payment returns.')));
-   }else if(mounted){context.go('/order/$orderId');}
-  }on FunctionException catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.details?.toString()??e.reasonPhrase??'Order failed')));}
-  catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }else{
+    await CartStore.clear();
+    if(mounted)context.go('/order/$orderId');
+   }
+  }on FunctionException catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.details?.toString()??e.reasonPhrase??'Order failed')));}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>busy=false);}
  }
  @override void dispose(){address.dispose();name.dispose();phone.dispose();notes.dispose();super.dispose();}

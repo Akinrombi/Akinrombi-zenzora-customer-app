@@ -13,6 +13,7 @@ class VendorDetailPage extends StatelessWidget {
    if(storeSnapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
    final store=storeSnapshot.data;if(storeSnapshot.hasError||store==null)return const Center(child:Text('This store could not be loaded. Pull down or return and try again.'));
    final name=store['store_name']?.toString()??'Zenzora store';
+   final canAcceptOrders=store['is_open']==true&&store['accepting_orders']==true;
    return CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
      DefaultImage(imageUrl:store['store_logo_url']?.toString(),fallbackUrl:DefaultImages.restaurant,width:double.infinity,height:210,borderRadius:BorderRadius.zero),
@@ -31,7 +32,7 @@ class VendorDetailPage extends StatelessWidget {
       final item=items[index];return Card(margin:const EdgeInsets.symmetric(horizontal:16,vertical:6),child:ListTile(
        leading:DefaultImage(imageUrl:item['image_url']?.toString(),fallbackUrl:DefaultImages.shawarma,width:64,height:64),
        title:Text(item['name']?.toString()??'Menu item'),subtitle:Text('₦${item['price']??0}'),
-       trailing:FilledButton(onPressed:item['in_stock']==false?null:()async{try{await CartStore.add(id:item['id'].toString(),vendorId:vendorId,vendorName:name,name:item['name'].toString(),price:(item['price'] as num).toDouble(),imageUrl:item['image_url']?.toString());if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to basket')));}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('Add')),
+       trailing:FilledButton(onPressed:item['in_stock']==false||!canAcceptOrders?null:()async{try{await CartStore.add(id:item['id'].toString(),vendorId:vendorId,vendorName:name,name:item['name'].toString(),price:(item['price'] as num).toDouble(),imageUrl:item['image_url']?.toString());if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to basket')));}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}},child:const Text('Add')),
        onTap:()=>context.push('/food/${item['id']}'),
       ));
      },childCount:items.length));

@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_data_service.dart';
-import '../../services/google_auth_service.dart';
 import '../../services/supabase_service.dart';
 
 class AuthPage extends StatefulWidget {
@@ -28,21 +27,6 @@ class _AuthPageState extends State<AuthPage> {
   void _message(String value) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
-  }
-
-  Future<void> _googleSignIn() async {
-    setState(() => _busy = true);
-    try {
-      await GoogleAuthService.signIn();
-      if (mounted && SupabaseService.currentUser != null) context.go('/');
-    } on AuthException catch (e) {
-      _message(e.message);
-    } catch (e) {
-      debugPrint('Google sign-in failed: $e');
-      _message('Google sign-in failed. Check your connection and try again.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _submit() async {
@@ -96,20 +80,6 @@ class _AuthPageState extends State<AuthPage> {
           const SizedBox(height:8),
           Text(_signIn ? 'Your food don land.' : 'Food, groceries and rides — all in one place.',textAlign:TextAlign.center,style:const TextStyle(color:AppColors.muted)),
           const SizedBox(height:24),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _googleSignIn,
-            icon: const Icon(Icons.g_mobiledata, size: 30, color: Colors.black),
-            label: const Text('Continue with Google', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
-            style: OutlinedButton.styleFrom(backgroundColor: Colors.white, minimumSize: const Size.fromHeight(52), side: const BorderSide(color: Color(0xFFE0E0E0))),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
-            child: Row(children: [
-              Expanded(child: Divider()),
-              Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or continue with email')),
-              Expanded(child: Divider()),
-            ]),
-          ),
           if (!_signIn) ...[
             TextFormField(controller:_name,textCapitalization:TextCapitalization.words,decoration:const InputDecoration(labelText:'Full name',prefixIcon:Icon(Icons.person_outline)),validator:(v)=>!_signIn && (v==null || v.trim().isEmpty)?'Enter your name':null),
             const SizedBox(height:14),

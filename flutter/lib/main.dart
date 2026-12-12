@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/constants.dart';
 import 'core/router.dart';
 import 'core/theme/app_theme.dart';
+import 'services/supabase_service.dart';
 
 final themeModeProvider = StateProvider<ThemeMode>((ref) => ThemeMode.system);
 
@@ -65,7 +66,8 @@ class _ZenzoraAppState extends ConsumerState<ZenzoraApp> {
   @override
   void initState() {
     super.initState();
-    _linkSubscription = _appLinks.uriLinkStream.listen(_handlePaymentLink);
+    bindAuthRefresh();
+    _linkSubscription = _appLinks.uriLinkStream.listen((uri) { unawaited(_handlePaymentLink(uri)); });
     if (AppConstants.firebaseEnabled && AppConstants.supabaseUrl.isNotEmpty && AppConstants.supabaseAnonKey.isNotEmpty) {
       PushNotificationService.initialize(
         onOrderTap: (orderId) => appRouter.go('/order/$orderId'),
@@ -80,46 +82,44 @@ class _ZenzoraAppState extends ConsumerState<ZenzoraApp> {
 
   Future<void> _handlePaymentLink(Uri uri) async {
     if (uri.scheme != 'zenzora' || uri.host != 'payment') return;
-    final reference = uri.queryParameters['reference'] ??
-        uri.queryParameters['trxref'];
+    final reference = uri.queryParameters['reference'] ?? uri.queryParameters['trxref'];
     final type = uri.queryParameters['type'] ?? 'order';
-    if (reference == null || reference.isEmpty ||
-        !_handledReferences.add(reference)) return;
-    final prefs = await SharedPreferences.getInstance();
-    final client = Supabase.instance.client;
+    if (reference == null || reference.isEmpty || !_handledReferences.add(reference)) return;
     try {
+      final client = SupabaseService.client;
+      if (client == null) throw StateError('Supabase is not ready to verify this payment.');
+      final prefs = await SharedPreferences.getInstance();
       if (type == 'wallet') {
-        final result = await client.functions.invoke('wallet-paystack',
-            body: {'action': 'verify', 'reference': reference});
-        final data = Map<String, dynamic>.from(result.data as Map);
-        if (data['success'] == true) {
+        final result = await client.functions.invoke('wallet-paystack', body: {'action': 'verify', 'reference': reference});
+        final payload = result.data;
+        if (payload is Map && payload['success'] == true) {
           await prefs.remove('zenzora_pending_wallet_reference');
           if (mounted) appRouter.go('/wallet');
         } else {
           _handledReferences.remove(reference);
         }
       } else if (type == 'order') {
-        final orderId = uri.queryParameters['order_id'] ??
-            prefs.getString('zenzora_pending_order_id');
-        final expectedReference =
-            prefs.getString('zenzora_pending_order_reference');
-        if (orderId == null ||
-            (expectedReference != null && expectedReference != reference)) {
+        final orderId = uri.queryParameters['order_id'] ?? prefs.getString('zenzora_pending_order_id');
+        final expectedReference = prefs.getString('zenzora_pending_order_reference');
+        if (orderId == null || orderId.isEmpty || (expectedReference != null && expectedReference != reference)) {
           _handledReferences.remove(reference);
           return;
         }
-        final result = await client.functions.invoke('paystack-verify',
-            body: {'reference': reference});
-        final data = Map<String, dynamic>.from(result.data as Map);
-        if (data['success'] == true) {
+        final result = await client.functions.invoke('paystack-verify', body: {'reference': reference});
+        final payload = result.data;
+        if (payload is Map && payload['success'] == true) {
           await prefs.remove('zenzora_pending_order_id');
           await prefs.remove('zenzora_pending_order_reference');
           if (mounted) appRouter.go('/order/$orderId');
         } else {
           _handledReferences.remove(reference);
         }
+      } else {
+        _handledReferences.remove(reference);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Payment deep-link verification failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       _handledReferences.remove(reference);
     }
   }

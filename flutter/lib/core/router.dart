@@ -28,11 +28,21 @@ import '../features/orders/review_page.dart';
 import '../services/supabase_service.dart';
 
 class _AuthRefresh extends ChangeNotifier {
-  _AuthRefresh(Stream<AuthState>? stream) { _subscription=stream?.listen((_)=>notifyListeners()); }
   StreamSubscription<AuthState>? _subscription;
-  @override void dispose(){_subscription?.cancel();super.dispose();}
+  void bind(Stream<AuthState>? stream) {
+    _subscription?.cancel();
+    _subscription = stream?.listen((_) => notifyListeners());
+  }
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
 }
-final _authRefresh=_AuthRefresh(SupabaseService.authChanges);
+final _authRefresh = _AuthRefresh();
+void bindAuthRefresh() {
+  _authRefresh.bind(SupabaseService.authChanges);
+}
 final appRouter=GoRouter(
  initialLocation:'/',
  refreshListenable:_authRefresh,
