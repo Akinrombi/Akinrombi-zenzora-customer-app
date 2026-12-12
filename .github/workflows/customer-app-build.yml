@@ -12,4 +12,20 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Report dependency security advisories
+        run: |
+          npm audit --json > "$RUNNER_TEMP/zenzora-audit.json" || true
+          node - "$RUNNER_TEMP/zenzora-audit.json" <<'NODE'
+          const fs = require('node:fs');
+          try {
+            const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+            console.log('Total npm advisories:', report.metadata?.vulnerabilities?.total ?? 0);
+            for (const [name, issue] of Object.entries(report.vulnerabilities || {})) {
+              const via = (issue.via || []).map(item => typeof item === 'string' ? item : item.name).join(', ');
+              console.log(issue.severity.toUpperCase() + ' ' + name + '; range=' + issue.range + '; fix=' + JSON.stringify(issue.fixAvailable) + '; via=' + via);
+            }
+          } catch (error) {
+            console.log('npm audit report unavailable:', String(error));
+          }
+          NODE
       - run: npm run build
