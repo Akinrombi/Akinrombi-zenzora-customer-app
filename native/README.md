@@ -4,24 +4,12 @@ This is a separate React Native / Expo Android application. It does not load the
 
 ## Native customer features in this build
 - Email/password registration and sign-in through Supabase Auth.
-- Google sign-in through the system browser and Supabase OAuth (no Android signing SHA-1 dependency).
 - Restaurant, supermarket and mini-mart discovery, live menu/product catalogue and product images.
 - Single-vendor basket, quantities, delivery location search/GPS, server-calculated delivery quotes and order creation.
 - Cash on delivery, Paystack checkout and wallet checkout through existing ZENZORA Edge Functions.
 - Ride fare quotes, ride requests, cash/Paystack/wallet payment choices and ride activity.
 - Package delivery request with recipient details, pickup/drop-off location, photo upload and required safety declarations.
 - Wallet balance/top-up, order and ride history, profile editing and account-deletion request.
-
-## Required Supabase Google OAuth setting
-The native app returns from the Google system-browser flow using this deep link:
-
-`zenzora://auth/callback`
-
-In Supabase Dashboard, open **Authentication → URL Configuration → Redirect URLs** and add exactly:
-
-`zenzora://auth/callback`
-
-Confirm Google is enabled under **Authentication → Providers → Google** and that the existing Web OAuth client ID and client secret are correctly configured there. Do not put a Google client secret or Supabase service-role key in the app.
 
 ## Local setup
 1. Use Node.js 20.19.4 or newer.

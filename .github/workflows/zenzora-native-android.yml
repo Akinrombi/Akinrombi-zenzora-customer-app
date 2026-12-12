@@ -13,7 +13,6 @@ jobs:
     env:
       EXPO_PUBLIC_SUPABASE_URL: https://glkutdkwbrjpiuqcmgwe.supabase.co
       EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_lQkN8HQP2Tm3tPiDYJbrNw_ydO7bqXU
-      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 741473054441-kel0a9lc1pvoir16536n4s7vrp1lg3ks.apps.googleusercontent.com
     defaults:
       run:
         working-directory: native
