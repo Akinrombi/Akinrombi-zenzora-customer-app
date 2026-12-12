@@ -1,0 +1,37 @@
+project_id = "glkutdkwbrjpiuqcmgwe"
+
+[functions.ride-payment]
+verify_jwt = true
+
+[functions.wallet-paystack]
+verify_jwt = true
+
+[functions.validate-customer-promo]
+verify_jwt = true
+
+[functions.request-privacy-action]
+verify_jwt = false
+
+[functions.resend-delivery-code-whatsapp]
+verify_jwt = true
+
+[functions.paystack-webhook]
+verify_jwt = false
+
+[functions.paystack-verify]
+verify_jwt = true
+
+[functions.quickeats-whatsapp-password-reset]
+verify_jwt = false
+
+[functions.create-customer-order]
+verify_jwt = true
+
+[functions.ride-booking]
+verify_jwt = true
+
+[functions.send-customer-push]
+verify_jwt = false
+
+[functions.paystack-initialize]
+verify_jwt = true
