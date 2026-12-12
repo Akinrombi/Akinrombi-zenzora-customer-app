@@ -68,7 +68,7 @@ class PushNotificationService {
         if (state.session?.user.id != null) {
           unawaited(_registerToken());
         } else {
-          unawaited(_removePreviousUserToken());
+          _lastUserId = null;
         }
       },
       onError: (Object error) => debugPrint('Supabase auth listener for FCM failed: $error'),
@@ -121,20 +121,27 @@ class PushNotificationService {
     }
   }
 
-  static Future<void> _removePreviousUserToken() async {
-    final previousUserId = _lastUserId;
-    _lastUserId = null;
-    if (previousUserId == null) return;
+  static Future<void> unregisterCurrentDevice() async {
     try {
       final client = SupabaseService.client;
+      final user = client?.auth.currentUser;
+      if (client == null || user == null) return;
       final token = await FirebaseMessaging.instance.getToken();
-      if (client == null || token == null || token.isEmpty) return;
-      await client.from('customer_fcm_tokens').delete().eq('user_id', previousUserId).eq('token', token);
+      if (token == null || token.isEmpty) return;
+      await client
+          .from('customer_fcm_tokens')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('token', token);
     } catch (error, stackTrace) {
-      debugPrint('Previous customer FCM token cleanup failed: $error');
+      debugPrint('Customer push-token cleanup failed: $error');
       debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      _lastUserId = null;
     }
   }
+
+
 }
 
 class WidgetsBindingPostFrame {

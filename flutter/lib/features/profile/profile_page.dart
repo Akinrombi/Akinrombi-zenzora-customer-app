@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/customer_data_service.dart';
+import '../../services/push_notification_service.dart';
 import '../../services/supabase_service.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -94,6 +95,7 @@ class ProfilePage extends StatelessWidget {
       _tile(Icons.notifications_none, 'Notifications', () => context.push('/notifications')),
       _tile(Icons.support_agent, 'Help & support', () => context.push('/help')),
       _tile(Icons.logout, 'Sign out', () async {
+        await PushNotificationService.unregisterCurrentDevice();
         await SupabaseService.client?.auth.signOut();
         if (context.mounted) context.go('/auth');
       }),
