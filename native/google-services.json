@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "88002030601",
+    "firebase_url": "https://zenzora-9b10c-default-rtdb.firebaseio.com",
+    "project_id": "zenzora-9b10c",
+    "storage_bucket": "zenzora-9b10c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:88002030601:android:241a1113b621c515409cd8",
+        "android_client_info": {
+          "package_name": "com.zenzora.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4z8dmtpYe6YhEhjYislo7B-irGCEE75E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

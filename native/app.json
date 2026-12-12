@@ -11,12 +11,14 @@
       "versionCode": 2,
       "permissions": [
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#0E9F6E",
         "foregroundImage": "./assets/adaptive-icon.png"
-      }
+      },
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       [
@@ -38,13 +40,15 @@
           "recordAudioAndroid": true,
           "enableBackgroundRecording": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0E9F6E",
+          "defaultChannel": "com.zenzora.customer.orders"
+        }
       ]
     ],
-    "extra": {
-      "eas": {
-        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
-      }
-    },
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash-icon.png",

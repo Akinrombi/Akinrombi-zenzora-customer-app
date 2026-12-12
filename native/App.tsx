@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import * as ExpoLinking from 'expo-linking';
+import * as Notifications from 'expo-notifications';
 import { supabase, configReady } from './src/lib/supabase';
 import { theme } from './src/theme';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -12,6 +13,15 @@ import * as Clipboard from 'expo-clipboard';
 import ViewShot from 'react-native-view-shot';
 import QRCode from 'react-native-qrcode-svg';
 import ConfettiCannon from 'react-native-confetti-cannon';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+  }),
+});
 
 type Vendor={id:string;store_name:string;address:string;store_type:string;is_open:boolean;accepting_orders:boolean;store_logo_url?:string|null;lat?:number|null;lng?:number|null;latitude?:number|null;longitude?:number|null};
 type Item={id:string;vendor_id:string;name:string;category:string;price:number;in_stock:boolean;description?:string|null;image_url?:string|null;product_type?:string;department?:string|null};
@@ -74,7 +84,82 @@ export default function App(){
  useEffect(()=>{let active=true;const checkWeather=async()=>{try{const lat=deliveryPoint?.lat??6.5244,lng=deliveryPoint?.lng??3.3792;const response=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lng+'&current=precipitation,rain,showers,weather_code');const json=await response.json();const current=json?.current||{};const code=Number(current.weather_code||0);if(active)setWeatherRainy(Number(current.precipitation||0)>0||Number(current.rain||0)>0||Number(current.showers||0)>0||(code>=51&&code<=99));}catch{if(active)setWeatherRainy(false);}};void checkWeather();const timer=setInterval(checkWeather,1800000);return()=>{active=false;clearInterval(timer);};},[deliveryPoint?.lat,deliveryPoint?.lng]);
  useEffect(()=>{const update=()=>{const now=new Date();let days=(5-now.getDay()+7)%7;const target=new Date(now);target.setDate(now.getDate()+days);target.setHours(18,0,0,0);if(target.getTime()<=now.getTime())target.setDate(target.getDate()+7);const ms=target.getTime()-now.getTime();const total=Math.floor(ms/1000);const d=Math.floor(total/86400),h=Math.floor((total%86400)/3600),m=Math.floor((total%3600)/60),sec=total%60;setDropCountdown((d?d+'d ':'')+[h,m,sec].map(v=>String(v).padStart(2,'0')).join(':'));};update();const timer=setInterval(update,1000);return()=>clearInterval(timer);},[]);
 
- useEffect(()=>{if(!supabase){setLoading(false);return;}supabase.auth.getSession().then(({data})=>setSession(data.session)).finally(()=>setLoading(false));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{setSession(s);setLoading(false);});return()=>subscription.unsubscribe();},[]);
+ useEffect(()=>{
+  if(!supabase){setLoading(false);return;}
+  let alive=true;
+  let registeredUserId:string|null=null;
+  let registeredToken:string|null=null;
+
+  const registerPushToken=async(userId:string)=>{
+   try{
+    if(Platform.OS!=='android')return;
+    await Notifications.setNotificationChannelAsync('com.zenzora.customer.orders',{
+     name:'Zenzora order updates',
+     importance:Notifications.AndroidImportance.MAX,
+     vibrationPattern:[0,250,250,250],
+     lightColor:'#0E9F6E'
+    });
+    let permission=await Notifications.getPermissionsAsync();
+    if(permission.status!=='granted')permission=await Notifications.requestPermissionsAsync();
+    if(permission.status!=='granted')return;
+    const deviceToken=await Notifications.getDevicePushTokenAsync();
+    const token=String(deviceToken.data??'');
+    if(!token)return;
+    if(registeredUserId&&registeredUserId!==userId&&registeredToken){
+     await supabase.from('customer_fcm_tokens').delete().eq('user_id',registeredUserId).eq('token',registeredToken);
+    }
+    const {error}=await supabase.from('customer_fcm_tokens').upsert({
+     user_id:userId,token,platform:'android',updated_at:new Date().toISOString()
+    },{onConflict:'user_id,token'});
+    if(error)throw error;
+    registeredUserId=userId;
+    registeredToken=token;
+   }catch(error){
+    console.warn('Push-token registration failed; customer ordering remains available.',error);
+   }
+  };
+
+  const unregisterPushToken=async()=>{
+   if(!registeredUserId||!registeredToken)return;
+   try{
+    await supabase.from('customer_fcm_tokens').delete().eq('user_id',registeredUserId).eq('token',registeredToken);
+   }catch(error){
+    console.warn('Push-token cleanup failed.',error);
+   }finally{
+    registeredUserId=null;
+    registeredToken=null;
+   }
+  };
+
+  supabase.auth.getSession().then(({data})=>{
+   if(!alive)return;
+   setSession(data.session);
+   setLoading(false);
+   if(data.session?.user.id)void registerPushToken(data.session.user.id);
+  }).catch(error=>{
+   console.warn('Could not restore customer session.',error);
+   if(alive)setLoading(false);
+  });
+
+  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+   if(!alive)return;
+   setSession(session);
+   setLoading(false);
+   if(session?.user.id)void registerPushToken(session.user.id);
+   else void unregisterPushToken();
+  });
+
+  const responseSubscription=Notifications.addNotificationResponseReceivedListener(response=>{
+   const data=response.notification.request.content.data as {order_id?:string};
+   if(data?.order_id)setTab('orders');
+  });
+
+  return()=>{
+   alive=false;
+   subscription.unsubscribe();
+   responseSubscription.remove();
+  };
+ },[]);
  useEffect(()=>{const client=supabase;if(!client||!activeGroup?.id)return;const id=activeGroup.id;const refresh=()=>void loadGroupDetails(id);const channel=client.channel('squad-live-'+id).on('postgres_changes',{event:'*',schema:'public',table:'customer_group_orders',filter:'id=eq.'+id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'customer_group_order_members',filter:'group_order_id=eq.'+id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'customer_group_order_contributions',filter:'group_order_id=eq.'+id},refresh).on('postgres_changes',{event:'*',schema:'public',table:'customer_group_order_items',filter:'group_order_id=eq.'+id},refresh).subscribe();return()=>{void client.removeChannel(channel);};},[activeGroup?.id]);
  useEffect(()=>{const client=supabase;if(!client||!activeChat?.id)return;void loadRiderChat();const channel=client.channel('rider-chat-'+activeChat.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'customer_rider_chat_messages',filter:'conversation_id=eq.'+activeChat.id},()=>void loadRiderChat()).subscribe();return()=>{void client.removeChannel(channel);};},[activeChat?.id]);
  useEffect(()=>{const client=supabase;if(!session?.user||!client)return;void loadData(session.user);const ch=client.channel('native-customer-'+session.user.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'customer_id=eq.'+session.user.id},()=>void loadData(session.user)).on('postgres_changes',{event:'*',schema:'public',table:'ride_requests',filter:'customer_user_id=eq.'+session.user.id},()=>void loadData(session.user)).on('postgres_changes',{event:'*',schema:'public',table:'customer_refund_requests',filter:'customer_id=eq.'+session.user.id},()=>void loadData(session.user)).on('postgres_changes',{event:'*',schema:'public',table:'menu_items'},()=>void loadData(session.user)).subscribe();return()=>{void client.removeChannel(ch);};},[session?.user?.id]);
