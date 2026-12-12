@@ -85,7 +85,8 @@ export default function App(){
  useEffect(()=>{const update=()=>{const now=new Date();let days=(5-now.getDay()+7)%7;const target=new Date(now);target.setDate(now.getDate()+days);target.setHours(18,0,0,0);if(target.getTime()<=now.getTime())target.setDate(target.getDate()+7);const ms=target.getTime()-now.getTime();const total=Math.floor(ms/1000);const d=Math.floor(total/86400),h=Math.floor((total%86400)/3600),m=Math.floor((total%3600)/60),sec=total%60;setDropCountdown((d?d+'d ':'')+[h,m,sec].map(v=>String(v).padStart(2,'0')).join(':'));};update();const timer=setInterval(update,1000);return()=>clearInterval(timer);},[]);
 
  useEffect(()=>{
-  if(!supabase){setLoading(false);return;}
+  const client=supabase;
+  if(!client){setLoading(false);return;}
   let alive=true;
   let registeredUserId:string|null=null;
   let registeredToken:string|null=null;
@@ -106,9 +107,9 @@ export default function App(){
     const token=String(deviceToken.data??'');
     if(!token)return;
     if(registeredUserId&&registeredUserId!==userId&&registeredToken){
-     await supabase.from('customer_fcm_tokens').delete().eq('user_id',registeredUserId).eq('token',registeredToken);
+     await client.from('customer_fcm_tokens').delete().eq('user_id',registeredUserId).eq('token',registeredToken);
     }
-    const {error}=await supabase.from('customer_fcm_tokens').upsert({
+    const {error}=await client.from('customer_fcm_tokens').upsert({
      user_id:userId,token,platform:'android',updated_at:new Date().toISOString()
     },{onConflict:'user_id,token'});
     if(error)throw error;
@@ -119,7 +120,7 @@ export default function App(){
    }
   };
 
-  supabase.auth.getSession().then(({data})=>{
+  client.auth.getSession().then(({data})=>{
    if(!alive)return;
    setSession(data.session);
    setLoading(false);
@@ -129,7 +130,7 @@ export default function App(){
    if(alive)setLoading(false);
   });
 
-  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+  const {data:{subscription}}=client.auth.onAuthStateChange((_event,session)=>{
    if(!alive)return;
    setSession(session);
    setLoading(false);
