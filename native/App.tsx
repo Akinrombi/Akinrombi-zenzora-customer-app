@@ -134,7 +134,7 @@ export default function App(){
    setSession(session);
    setLoading(false);
    if(session?.user.id)void registerPushToken(session.user.id);
-   else void unregisterPushToken();
+   else{registeredUserId=null;registeredToken=null;}
   });
 
   const responseSubscription=Notifications.addNotificationResponseReceivedListener(response=>{
