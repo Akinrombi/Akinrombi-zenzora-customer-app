@@ -182,7 +182,7 @@ export default function App(){
  const update=async(j:any,status:string,verification?:string,cashCollectedConfirmed=false)=>{if(!supabase)return;B(true);try{
   const isDelivery=status==='delivered';
   const isPickup=status==='picked_up';
-  const rpcName=isPickup?'rider_verify_vendor_pickup_code':isDelivery?'rider_complete_delivery_with_payment':'update_order_status';
+  const rpcName=isPickup?'rider_confirm_vendor_handover':isDelivery?'rider_complete_delivery_with_payment':'update_order_status';
   const rpcArgs=isPickup
    ? {p_order_id:j.id,p_code:verification||null}
    : isDelivery
