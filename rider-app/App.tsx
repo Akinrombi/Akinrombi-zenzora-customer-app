@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,ActivityIndicator,Image,KeyboardAvoidingView,Linking,Modal,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Switch,Text,TextInput,View,Vibration} from 'react-native';
+import {Alert,ActivityIndicator,AppState,Image,KeyboardAvoidingView,Linking,Modal,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Switch,Text,TextInput,View,Vibration} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {Ionicons} from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,7 +15,7 @@ const AVAILABLE=['ready_for_rider','ready_for_pickup'],ACTIVE=['accepted','arriv
 export default function App(){
  const [session,S]=useState<any>(null),[profile,P]=useState<any>(null),[rider,R]=useState<any>(null),[tab,T]=useState('Home'),[filter,F]=useState('Available'),[loading,L]=useState(true),[refreshing,RF]=useState(false),[busy,B]=useState(false),[email,E]=useState(''),[password,PW]=useState(''),[error,ER]=useState(''),[authMode,AM]=useState<'login'|'signup'>('login');
  const [available,A]=useState<any[]>([]),[active,AC]=useState<any[]>([]),[delivered,D]=useState<any[]>([]),[rideJobs,RJ]=useState<any[]>([]),[activeRide,AR]=useState<any>(null),[mode,MODE]=useState('delivery'),[wallet,W]=useState<any>(null),[earnings,EN]=useState<any>(null);
- const [name,N]=useState(''),[phone,PH]=useState(''),[vehicle,V]=useState('motorbike'),[plate,PL]=useState(''),[gps,G]=useState<any>(null),[codeModal,CM]=useState(false),[code,C]=useState(''),[codeJob,CJ]=useState<any>(null),[codeStatus,CS]=useState('');
+ const [name,N]=useState(''),[phone,PH]=useState(''),[vehicle,V]=useState('motorbike'),[plate,PL]=useState(''),[gps,G]=useState<any>(null),[codeModal,CM]=useState(false),[code,C]=useState(''),[codeJob,CJ]=useState<any>(null),[codeStatus,CS]=useState(''),[cashCollected,CC]=useState(false);
  const [dob,DOB]=useState(''),[homeAddress,HA]=useState(''),[emergencyName,EMN]=useState(''),[emergencyPhone,EMP]=useState(''),[bankName,BN]=useState(''),[accountName,AN]=useState(''),[accountNumber,ACN]=useState(''),[termsAccepted,TA]=useState(false),[documentPaths,DP]=useState<Record<string,string>>({}),[profilePhotoPath,PPP]=useState(''),[applicationBusy,AB]=useState(false);
  const known=useRef<Set<string>>(new Set());
  const [chatVisible,CHATV]=useState(false),[chatId,CHATID]=useState(''),[chatType,CHATTYPE]=useState<'order'|'ride'>('order'),[chatMessages,CHATMS]=useState<any[]>([]),[chatDraft,CHATD]=useState('');const chatPlayer=useAudioPlayer(null);
@@ -42,7 +42,68 @@ export default function App(){
   return()=>{mounted=false;sub.subscription.unsubscribe();};
  },[load]);
  useEffect(()=>{const client=supabase;if(!client||!chatVisible||!chatId)return;const refresh=async()=>{const {data}=await client.from('customer_rider_chat_messages').select('*').eq('conversation_id',chatId).order('created_at',{ascending:true}).limit(100);CHATMS(data||[]);};void refresh();const channel=client.channel('rider-chat-'+chatId).on('postgres_changes',{event:'INSERT',schema:'public',table:'customer_rider_chat_messages',filter:'conversation_id=eq.'+chatId},()=>void refresh()).subscribe();return()=>{void client.removeChannel(channel);};},[chatVisible,chatId]);
- useEffect(()=>{if(!supabase||!rider?.id)return;const ch=supabase.channel('rider-orders-'+rider.id).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>load(session?.user?.id)).on('postgres_changes',{event:'*',schema:'public',table:'ride_requests'},()=>load(session?.user?.id)).subscribe();return()=>{supabase?.removeChannel(ch);};},[rider?.id,session?.user?.id,load]);
+ useEffect(()=>{
+  const client=supabase;
+  const uid=session?.user?.id;
+  const riderId=rider?.id;
+  if(!client||!uid||!riderId||rider?.approval_status!=='approved')return;
+  let active=true;
+  let channel:any=null;
+  let retryTimer:any=null;
+  let pollTimer:any=null;
+  let retryAttempt=0;
+  const connect=()=>{
+   if(!active)return;
+   if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}
+   if(channel){client.removeChannel(channel);channel=null;}
+   const nextChannel=client.channel('rider-orders-'+riderId)
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{
+     if(active)load(uid).catch((e:any)=>console.warn('Rider order refresh failed:',e.message));
+    })
+    .on('postgres_changes',{event:'*',schema:'public',table:'ride_requests'},()=>{
+     if(active)load(uid).catch((e:any)=>console.warn('Rider trip refresh failed:',e.message));
+    });
+   channel=nextChannel;
+   nextChannel.subscribe((status:any)=>{
+    if(!active||channel!==nextChannel)return;
+    if(status==='SUBSCRIBED'){retryAttempt=0;if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}return;}
+    if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
+     if(retryTimer)clearTimeout(retryTimer);
+     const delay=Math.min(30000,1000*Math.pow(2,Math.min(retryAttempt,5)));
+     retryAttempt+=1;
+     retryTimer=setTimeout(()=>{
+      retryTimer=null;
+      if(!active||channel!==nextChannel)return;
+      client.removeChannel(nextChannel);
+      channel=null;
+      connect();
+     },delay);
+    }
+   });
+  };
+  const refreshOnForeground=()=>{
+   if(AppState.currentState!=='active')return;
+   load(uid).catch((e:any)=>console.warn('Rider foreground refresh failed:',e.message));
+   connect();
+  };
+  connect();
+  pollTimer=setInterval(()=>{
+   if(AppState.currentState==='active'){
+    load(uid).catch((e:any)=>console.warn('Rider polling refresh failed:',e.message));
+   }
+  },45000);
+  const appStateSubscription=AppState.addEventListener('change',state=>{
+   if(state==='active')refreshOnForeground();
+  });
+  return()=>{
+   active=false;
+   if(retryTimer)clearTimeout(retryTimer);
+   if(pollTimer)clearInterval(pollTimer);
+   appStateSubscription.remove();
+   if(channel)client.removeChannel(channel);
+   channel=null;
+  };
+ },[rider?.id,rider?.approval_status,session?.user?.id,load]);
  const refresh=async()=>{RF(true);try{await load(session?.user?.id);}catch(e:any){Alert.alert('Refresh failed',e.message);}finally{RF(false);}};
  const signIn=async()=>{if(!supabase)return;B(true);ER('');try{const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(data.session)await load(data.session.user.id);}catch(e:any){ER(e.message);}finally{B(false);}};
  const openChat=async(type:'order'|'ride',id:string)=>{CHATTYPE(type);CHATID(id);CHATV(true);CHATMS([]);};
@@ -118,9 +179,29 @@ export default function App(){
  const updateLocation=async()=>{if(!supabase||!rider)return;let perm=await Location.getForegroundPermissionsAsync();if(!perm.granted)perm=await Location.requestForegroundPermissionsAsync();if(!perm.granted)throw new Error('Allow location permission to share your rider location.');const pos=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});G(pos.coords);const {error}=await supabase.from('riders').update({lat:pos.coords.latitude,lng:pos.coords.longitude,location_updated_at:new Date().toISOString()}).eq('id',rider.id).eq('user_id',session.user.id);if(error)throw error;};
  useEffect(()=>{if(!rider?.id||!rider.is_online||rider.approval_status!=='approved')return;const timer=setInterval(()=>{void updateLocation().catch((e:any)=>console.warn('Rider GPS update failed:',e.message));},5000);return()=>clearInterval(timer);},[rider?.id,rider?.is_online,rider?.approval_status,session?.user?.id]);
  const accept=async(j:any)=>{if(!supabase)return;B(true);try{const {data,error}=await supabase.rpc('accept_order',{p_order_id:j.id});if(error)throw error;if(!data?.success)throw new Error(data?.message||'Job is no longer available.');await load(session.user.id);T('Jobs');}catch(e:any){Alert.alert('Could not accept job',e.message);}finally{B(false);}};
- const update=async(j:any,status:string,verification?:string)=>{if(!supabase)return;B(true);try{const {data,error}=await supabase.rpc('update_order_status',{p_order_id:j.id,p_new_status:status,p_verification_code:verification||null});if(error)throw error;if(!data?.success)throw new Error(data?.message||'Status update failed.');CM(false);C('');await load(session.user.id);Alert.alert('Updated',data.message||'Delivery status updated.');}catch(e:any){Alert.alert('Could not update job',e.message);}finally{B(false);}};
- const askCode=(j:any,status:string)=>{CJ(j);CS(status);C('');CM(true);};
- const saveCode=()=>{if(code.length!==4){Alert.alert('Enter the 4-digit code');return;}update(codeJob,codeStatus,code);};
+ const update=async(j:any,status:string,verification?:string,cashCollectedConfirmed=false)=>{if(!supabase)return;B(true);try{
+  const isDelivery=status==='delivered';
+  const isPickup=status==='picked_up';
+  const rpcName=isPickup?'rider_confirm_vendor_handover':isDelivery?'rider_complete_delivery_with_payment':'update_order_status';
+  const rpcArgs=isPickup
+   ? {p_order_id:j.id,p_code:verification||null}
+   : isDelivery
+    ? {p_order_id:j.id,p_verification_code:verification||null,p_cash_collected:cashCollectedConfirmed}
+    : {p_order_id:j.id,p_new_status:status,p_verification_code:verification||null};
+  const {data,error}=await supabase.rpc(rpcName,rpcArgs);
+  if(error)throw error;if(!data?.success)throw new Error(data?.message||'Status update failed.');
+  CM(false);C('');CC(false);await load(session.user.id);Alert.alert('Updated',data.message||'Delivery status updated.');
+ }catch(e:any){Alert.alert('Could not update job',e.message);}finally{B(false);}};
+ const askCode=(j:any,status:string)=>{CJ(j);CS(status);C('');CC(false);CM(true);};
+ const saveCode=()=>{
+  const requiredLength=codeStatus==='picked_up'?6:4;
+  if(code.length!==requiredLength){Alert.alert('Enter the '+requiredLength+'-digit '+(codeStatus==='picked_up'?'vendor handover code':'delivery PIN'));return;}
+  if(codeStatus==='delivered'&&codeJob?.customer_payment_method==='pay_on_delivery'&&codeJob?.payment_status!=='paid'&&!cashCollected){
+   Alert.alert('Cash collection required','Confirm that you collected the full cash amount from the customer before completing this delivery.');
+   return;
+  }
+  update(codeJob,codeStatus,code,cashCollected);
+ };
  const navigate=(j:any)=>{const atPickup=['accepted','arrived_at_vendor'].includes(j.status);const dest=atPickup?(j.vendors?.address||''):j.delivery_lat&&j.delivery_lng?j.delivery_lat+','+j.delivery_lng:(j.delivery_address||'');Linking.openURL('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving');};
  const call=(j:any)=>{if(j.customer_phone)Linking.openURL('tel:'+String(j.customer_phone).replace(/[^\d+]/g,''));else Alert.alert('No customer phone number');};
  const saveProfile=async()=>{if(!supabase)return;B(true);try{const p=await supabase.from('profiles').update({name:name.trim(),phone:phone.trim()}).eq('id',session.user.id);if(p.error)throw p.error;const r=await supabase.from('riders').update({vehicle_type:vehicle,vehicle_number:plate.trim()}).eq('user_id',session.user.id);if(r.error)throw r.error;await load(session.user.id);Alert.alert('Saved','Profile updated.');}catch(e:any){Alert.alert('Could not save',e.message);}finally{B(false);}};
@@ -128,7 +209,7 @@ export default function App(){
  const displayName=name||profile?.name||session?.user?.email?.split('@')[0]||'Rider';
  const Photo=({size=54}:any)=><View style={{width:size,height:size,borderRadius:size/2,backgroundColor:'#E4F5EE',overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{profile?.avatar_url?<Image source={{uri:profile.avatar_url}} style={{width:size,height:size}}/>:<Text style={{fontSize:size*.34,fontWeight:'900',color:GREEN}}>{initials(displayName)}</Text>}</View>;
  const jobPhoto=(j:any)=>Array.isArray(j.items)?(j.items.find((x:any)=>x.image_url)?.image_url||FOOD):FOOD;
- const JobCard=({j}:any)=>{const st=j.status;return <Card style={{marginBottom:14}}><View style={{flexDirection:'row',gap:12}}><Image source={{uri:jobPhoto(j)}} style={s.jobPhoto}/><View style={{flex:1}}><Text style={s.orderNo}>Order #{j.order_number||String(j.id).slice(0,8)}</Text><Text style={s.muted}>{j.vendors?.store_name||'Zenzora store'}</Text><Text style={s.customer}>{j.customer_name||'Customer'}</Text></View></View><View style={s.route}><View style={s.dot}/><View style={{flex:1}}><Text style={s.routeLabel}>PICKUP</Text><Text style={s.routeText}>{j.vendors?.address||'Store address'}</Text></View></View><View style={s.route}><View style={[s.dot,{backgroundColor:'#F59E0B'}]}/><View style={{flex:1}}><Text style={s.routeLabel}>DROP-OFF</Text><Text style={s.routeText}>{j.delivery_address}</Text></View></View><View style={s.between}><Text style={s.price}>{money(j.delivery_fee)}</Text><Text style={s.muted}>{j.delivery_distance_km?Number(j.delivery_distance_km).toFixed(1)+' km':'Distance unavailable'}</Text></View>{AVAILABLE.includes(st)&&<Btn title="Accept Job" onPress={()=>accept(j)} disabled={busy||!rider?.is_online}/ >}{st==='accepted'&&<Btn title="Arrived at Pickup" onPress={()=>update(j,'arrived_at_vendor')} disabled={busy}/ >}{st==='arrived_at_vendor'&&<Btn title="Picked Up · Enter Code" onPress={()=>askCode(j,'picked_up')} disabled={busy}/ >}{st==='picked_up'&&<Btn title="Arrived at Drop-off" onPress={()=>update(j,'arrived_at_customer')} disabled={busy}/ >}{st==='arrived_at_customer'&&<Btn title="Delivered · Enter Code" onPress={()=>askCode(j,'delivered')} disabled={busy}/ >}<View style={{flexDirection:'row',gap:8}}><Btn title="Navigate" outline onPress={()=>navigate(j)}/><Btn title="Call customer" outline onPress={()=>call(j)}/></View>{ACTIVE.includes(st)&&<Btn title="Chat with customer" outline onPress={()=>void openChat('order',j.id)}/>}</Card>};
+ const JobCard=({j}:any)=>{const st=j.status;return <Card style={{marginBottom:14}}><View style={{flexDirection:'row',gap:12}}><Image source={{uri:jobPhoto(j)}} style={s.jobPhoto}/><View style={{flex:1}}><Text style={s.orderNo}>Order #{j.order_number||String(j.id).slice(0,8)}</Text><Text style={s.muted}>{j.vendors?.store_name||'Zenzora store'}</Text><Text style={s.customer}>{j.customer_name||'Customer'}</Text></View></View><View style={s.route}><View style={s.dot}/><View style={{flex:1}}><Text style={s.routeLabel}>PICKUP</Text><Text style={s.routeText}>{j.vendors?.address||'Store address'}</Text></View></View><View style={s.route}><View style={[s.dot,{backgroundColor:'#F59E0B'}]}/><View style={{flex:1}}><Text style={s.routeLabel}>DROP-OFF</Text><Text style={s.routeText}>{j.delivery_address}</Text></View></View><View style={s.between}><View><Text style={s.price}>{money(j.delivery_fee)}</Text><Text style={s.muted}>Delivery earning</Text></View><Text style={s.muted}>{j.delivery_distance_km?Number(j.delivery_distance_km).toFixed(1)+' km':'Distance unavailable'}</Text></View>{j.customer_payment_method==='pay_on_delivery'&&j.payment_status!=='paid'&&<View style={{backgroundColor:'#FFF7E8',padding:10,borderRadius:10,marginTop:8}}><Text style={{fontWeight:'900',color:'#8A5A00'}}>Cash to collect: {money(Number(j.total||0)-Number(j.discount_amount||0)+Number(j.delivery_fee||0))}</Text><Text style={{fontSize:12,color:'#8A5A00'}}>Confirm cash collection when you enter the customer's delivery PIN.</Text></View>}{AVAILABLE.includes(st)&&<Btn title="Accept Job" onPress={()=>accept(j)} disabled={busy||!rider?.is_online}/ >}{st==='accepted'&&<Btn title="Arrived at Pickup" onPress={()=>update(j,'arrived_at_vendor')} disabled={busy}/ >}{st==='arrived_at_vendor'&&<Btn title="Picked Up · Enter Code" onPress={()=>askCode(j,'picked_up')} disabled={busy}/ >}{st==='picked_up'&&<Btn title="Arrived at Drop-off" onPress={()=>update(j,'arrived_at_customer')} disabled={busy}/ >}{st==='arrived_at_customer'&&<Btn title="Delivered · Enter Code" onPress={()=>askCode(j,'delivered')} disabled={busy}/ >}<View style={{flexDirection:'row',gap:8}}><Btn title="Navigate" outline onPress={()=>navigate(j)}/><Btn title="Call customer" outline onPress={()=>call(j)}/></View>{ACTIVE.includes(st)&&<Btn title="Chat with customer" outline onPress={()=>void openChat('order',j.id)}/>}</Card>};
  const RideCard=({j}:any)=><Card style={{marginBottom:14}}><View style={{flexDirection:'row',gap:12}}><Image source={{uri:'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=900&q=85'}} style={s.jobPhoto}/><View style={{flex:1}}><Text style={s.orderNo}>Passenger ride</Text><Text style={s.customer}>{j.customer_phone||'Passenger'}</Text><Text style={s.price}>{money(j.estimated_fare)}</Text></View></View><View style={s.route}><View style={s.dot}/><View style={{flex:1}}><Text style={s.routeLabel}>PICKUP</Text><Text style={s.routeText}>{j.pickup_address}</Text></View></View><View style={s.route}><View style={[s.dot,{backgroundColor:'#F59E0B'}]}/><View style={{flex:1}}><Text style={s.routeLabel}>DESTINATION</Text><Text style={s.routeText}>{j.destination_address}</Text></View></View><Text style={s.muted}>{j.distance_km?Number(j.distance_km).toFixed(1)+' km':'Distance pending'} · {String(j.passenger_count||1)+' passenger(s)'} </Text>{String(j.status).toUpperCase()==='SEARCHING'&&<Btn title='Accept passenger trip' onPress={()=>acceptRide(j)} disabled={busy||!rider?.is_online}/ >}{String(j.status).toUpperCase()==='ACCEPTED'&&<Btn title='Arrived at pickup' onPress={()=>updateRide(j,'ARRIVED_PICKUP')} disabled={busy}/ >}{String(j.status).toUpperCase()==='ARRIVED_PICKUP'&&<Btn title='Start trip' onPress={()=>updateRide(j,'IN_PROGRESS')} disabled={busy}/ >}{String(j.status).toUpperCase()==='IN_PROGRESS'&&<Btn title='Complete trip' onPress={()=>updateRide(j,'COMPLETED')} disabled={busy}/ >}<View style={{flexDirection:'row',gap:8}}><Btn title='Navigate' outline onPress={()=>Linking.openURL('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(j.status==='SEARCHING'||j.status==='ACCEPTED'?j.pickup_address:j.destination_address))}/><Btn title='Call passenger' outline onPress={()=>Linking.openURL('tel:'+String(j.customer_phone||'').replace(/[^\\d+]/g,''))}/></View>{!['SEARCHING','CANCELLED','COMPLETED'].includes(String(j.status).toUpperCase())&&<Btn title='Chat with passenger' outline onPress={()=>void openChat('ride',j.id)}/>}</Card>;
  if(loading)return <View style={s.center}><ActivityIndicator size="large" color={GREEN}/><Text style={s.muted}>Loading Zenzora Rider…</Text></View>;
  if(!session)return <KeyboardAvoidingView style={s.login} behavior={Platform.OS==='ios'?'padding':undefined}><StatusBar style="dark"/><View style={s.brandMark}><Ionicons name="bicycle" size={32} color="#fff"/></View><Text style={s.brand}>ZENZORA <Text style={{color:GREEN}}>RIDER</Text></Text><Text style={s.subtitle}>Deliver with confidence. Earn with every trip.</Text><Card><Text style={s.h2}>{authMode==='login'?'Rider sign in':'Create rider account'}</Text>{authMode==='signup'&&<><Field label="Full name" value={name} onChangeText={N} placeholder="Your full name"/><Field label="Phone number" value={phone} onChangeText={PH} placeholder="080…"/></>}<Field label="Email address" value={email} onChangeText={E} placeholder="you@example.com" keyboardType="email-address"/><Field label="Password" value={password} onChangeText={PW} placeholder={authMode==='signup'?'At least 8 characters':'Your password'} secureTextEntry/>{!!error&&<Text style={s.error}>{error}</Text>}<Btn title={busy?(authMode==='signup'?'Creating account…':'Signing in…'):(authMode==='signup'?'Create account':'Sign in')} onPress={authMode==='signup'?signUp:signIn} disabled={busy}/><Btn title={authMode==='signup'?'Already registered? Sign in':'New rider? Create account'} outline onPress={()=>{AM(authMode==='login'?'signup':'login');ER('');}} disabled={busy}/></Card><Text style={s.muted}>New riders must complete verification and receive Admin approval before going online.</Text></KeyboardAvoidingView>;
@@ -167,7 +248,7 @@ export default function App(){
  {tab==='Map'&&<><Card style={{marginTop:2,marginBottom:18}}><View style={s.between}><Text style={s.h2}>Live delivery map</Text><Pressable onPress={()=>updateLocation().then(()=>Alert.alert('Location updated')).catch((e:any)=>Alert.alert('Location unavailable',e.message))}><Ionicons name="locate" size={23} color={GREEN}/></Pressable></View><Image source={{uri:BIKE}} style={s.mapImage}/><Text style={s.muted}>GPS: {gps?gps.latitude.toFixed(5)+', '+gps.longitude.toFixed(5):rider.lat&&rider.lng?Number(rider.lat).toFixed(5)+', '+Number(rider.lng).toFixed(5):'Not updated yet'}</Text><Btn title="Update current location" outline onPress={()=>updateLocation().catch((e:any)=>Alert.alert('GPS error',e.message))}/></Card>{active.map((j:any)=><Card key={j.id}><Text style={s.h2}>Order #{j.order_number}</Text><Text style={s.muted}>Pickup: {j.vendors?.address||'Store'}</Text><Text style={s.muted}>Drop-off: {j.delivery_address}</Text><View style={{flexDirection:'row',gap:8}}><Btn title="Navigate" onPress={()=>navigate(j)}/><Btn title="Call" outline onPress={()=>call(j)}/></View></Card>)}</>}
  {tab==='Profile'&&<><Card style={{alignItems:'center'}}><Pressable onPress={uploadPhoto}><Photo size={100}/><View style={s.camera}><Ionicons name="camera" size={17} color="#fff"/></View></Pressable><Text style={[s.h2,{marginTop:12}]}>{displayName}</Text><Text style={s.muted}>{session.user.email}</Text><Text style={s.photoHint}>Tap photo to upload a profile picture</Text></Card><Card><Text style={s.h2}>Personal details</Text><Field label="Full name" value={name} onChangeText={N} placeholder="Full name"/><Field label="Phone" value={phone} onChangeText={PH} placeholder="080…"/><Text style={s.label}>Vehicle type</Text><View style={s.filters}>{['bicycle','motorbike'].map(v=><Pressable key={v} onPress={()=>V(v)} style={[s.filter,vehicle===v&&s.filterOn]}><Text style={[s.filterText,vehicle===v&&{color:'#fff'}]}>{v==='bicycle'?'Bicycle':'Motorcycle'}</Text></Pressable>)}</View><Field label="Plate number" value={plate} onChangeText={PL} placeholder="ABC-123XY"/><Btn title={busy?'Saving…':'Save profile'} onPress={saveProfile} disabled={busy}/></Card><Card><Text style={s.h2}>Wallet</Text><Text style={s.muted}>Available balance</Text><Text style={s.wallet}>{money(wallet?.available_balance||0)}</Text><Text style={s.muted}>Pending: {money(wallet?.pending_balance||0)}</Text><Text style={[s.muted,{marginTop:10}]}>Withdrawal requests are not enabled for this rider account yet. Admin payout approval is required before funds can be transferred.</Text></Card><Card><Text style={s.h2}>Earnings history</Text>{delivered.slice(0,8).map((j:any)=><View key={j.id} style={s.history}><View><Text style={s.customer}>Order #{j.order_number}</Text><Text style={s.muted}>{j.delivered_at?new Date(j.delivered_at).toLocaleDateString('en-NG'):''}</Text></View><Text style={s.price}>{money(j.delivery_fee)}</Text></View>)}{!delivered.length&&<Text style={s.muted}>Completed deliveries will appear here.</Text>}</Card><Card><Text style={s.h2}>Documents & settings</Text><Text style={s.muted}>Approval: {rider.approval_status}. Your submitted documents are reviewed by Zenzora Admin.</Text><Btn title="Sign out" outline onPress={signOut}/></Card></>}
  </ScrollView><View style={s.nav}>{[{n:'Home',i:'home-outline'},{n:'Jobs',i:'receipt-outline'},{n:'Map',i:'map-outline'},{n:'Profile',i:'person-circle-outline'}].map(x=><Pressable key={x.n} onPress={()=>T(x.n)} style={s.navItem}><Ionicons name={x.i as any} size={23} color={tab===x.n?GREEN:'#A0AAA5'}/><Text style={[s.navText,tab===x.n&&{color:GREEN}]}>{x.n}</Text></Pressable>)}</View>
- <View style={{display:codeModal?'flex':'none'}}><View style={s.modalShade}><View style={s.modalCard}><Text style={s.h2}>{codeStatus==='picked_up'?'Verify pickup':'Verify delivery'}</Text><Text style={s.muted}>Enter the 4-digit code provided for this order.</Text><TextInput value={code} onChangeText={v=>C(v.replace(/\D/g,'').slice(0,4))} keyboardType="number-pad" maxLength={4} placeholder="0000" style={s.code}/><Btn title={busy?'Verifying…':'Confirm'} onPress={saveCode} disabled={busy}/><Btn title="Cancel" outline onPress={()=>CM(false)}/></View></View></View>
+ <View style={{display:codeModal?'flex':'none'}}><View style={s.modalShade}><View style={s.modalCard}><Text style={s.h2}>{codeStatus==='picked_up'?'Verify pickup':'Verify delivery'}</Text><Text style={s.muted}>{codeStatus==='picked_up'?'Ask the vendor for the 6-digit handover code and enter it here.':'Enter the 4-digit delivery PIN provided by the customer.'}</Text><TextInput value={code} onChangeText={v=>C(v.replace(/\D/g,'').slice(0,codeStatus==='picked_up'?6:4))} keyboardType="number-pad" maxLength={codeStatus==='picked_up'?6:4} placeholder={codeStatus==='picked_up'?'000000':'0000'} style={s.code}/>{codeStatus==='delivered'&&codeJob?.customer_payment_method==='pay_on_delivery'&&codeJob?.payment_status!=='paid'&&<View style={{marginTop:12,padding:12,backgroundColor:'#FFF7E8',borderRadius:12}}><Text style={{fontWeight:'900',color:'#8A5A00'}}>Cash on delivery</Text><Text style={{fontSize:13,color:'#8A5A00',marginTop:4}}>Confirm that you collected {money(Number(codeJob?.total||0)-Number(codeJob?.discount_amount||0)+Number(codeJob?.delivery_fee||0))} from the customer.</Text><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10}}><Text style={{fontWeight:'800',color:INK}}>I collected the cash</Text><Switch value={cashCollected} onValueChange={CC} trackColor={{false:'#D6DFDA',true:GREEN}}/></View></View>}<Btn title={busy?'Verifying…':'Confirm'} onPress={saveCode} disabled={busy}/><Btn title="Cancel" outline onPress={()=>{CM(false);CC(false);}}/></View></View></View>
  <Modal visible={chatVisible} animationType="slide" onRequestClose={()=>CHATV(false)}>
   <KeyboardAvoidingView style={{flex:1,backgroundColor:BG}} behavior={Platform.OS==='ios'?'padding':undefined}>
    <View style={{padding:18,backgroundColor:'#fff',borderBottomWidth:1,borderColor:LINE,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><View><Text style={s.h2}>Customer chat</Text><Text style={s.muted}>Trip messages · Keep communication respectful</Text></View><Pressable onPress={()=>CHATV(false)}><Text style={{fontSize:24,color:GREEN,fontWeight:'900'}}>×</Text></Pressable></View>
