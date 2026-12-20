@@ -239,7 +239,7 @@ function OrderCard({order,photo,next,change,money,commissionRate:vendorCommissio
    <Pressable onPress={showHandoverCode} disabled={pickupCodeBusy} style={[styles.button,{marginTop:8,backgroundColor:'#08783E'}]}>
     <Text style={styles.buttonText}>{pickupCodeBusy?'Generating…':'Show 6-digit handover code'}</Text>
    </Pressable>
-   {!!pickupCode&&<Text style={{fontSize:28,fontWeight:'950',letterSpacing:8,color:'#08783E',textAlign:'center',paddingVertical:10}}>{pickupCode}</Text>}
+   {!!pickupCode&&<Text style={{fontSize:28,fontWeight:'900',letterSpacing:8,color:'#08783E',textAlign:'center',paddingVertical:10}}>{pickupCode}</Text>}
   </View>}
   {next&&<Pressable onPress={()=>change(order,next.status)} style={styles.button}><Text style={styles.buttonText}>{next.label}</Text></Pressable>}
  </View>;
