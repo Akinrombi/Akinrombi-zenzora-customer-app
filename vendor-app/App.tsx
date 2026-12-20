@@ -182,7 +182,7 @@ function OrderCard({order,photo,next,change,money,commissionRate:vendorCommissio
   : Math.max(0,foodSubtotal-commission);
  const address=String(order?.delivery_address||'').trim();
  const notes=String(order?.notes||'').trim();
- const canShowHandoverCode=!!order?.rider_id&&['rider_accepted','arrived_pickup','accepted','arrived_at_vendor'].includes(String(order?.status));
+ const canShowHandoverCode=!!order?.rider_id&&['arrived_pickup','arrived_at_vendor'].includes(String(order?.status));
  const showHandoverCode=async()=>{
   if(!supabase||pickupCodeBusy)return;
   setPickupCodeBusy(true);
