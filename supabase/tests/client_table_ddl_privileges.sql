@@ -1,4 +1,4 @@
-DO $$
+DO $test$
 DECLARE
   v_remaining integer;
 BEGIN
@@ -18,4 +18,4 @@ BEGIN
     RAISE EXCEPTION 'A trigger-only SECURITY DEFINER function is executable by a client role';
   END IF;
 END;
-$;
+$test$;
