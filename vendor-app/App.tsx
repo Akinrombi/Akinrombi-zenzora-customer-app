@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, Vibration } from 'react-native';
+import { Alert, ActivityIndicator, AppState, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View, Vibration } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
@@ -57,7 +57,65 @@ export default function App(){
  },[]);
  const refresh=useCallback(async()=>{if(!session?.user?.id)return;setRefreshing(true);try{await loadAll(session.user.id);}catch(e:any){Alert.alert('Could not refresh',e.message);}finally{setRefreshing(false);}},[session,loadAll]);
  useEffect(()=>{let mounted=true;(async()=>{if(!supabase){setError('App configuration is missing.');setLoading(false);return;}const {data}=await supabase.auth.getSession();if(mounted){setSession(data.session);if(data.session){try{await loadAll(data.session.user.id);}catch(e:any){setError(e.message);}}setLoading(false);}})();const {data:sub}=supabase?.auth.onAuthStateChange((_event,s)=>{setSession(s);if(s)loadAll(s.user.id).catch((e:any)=>setError(e.message));else{setVendor(null);setOrders([]);setItems([]);}})??{data:{subscription:null}};return()=>{mounted=false;sub?.subscription?.unsubscribe();};},[loadAll]);
- useEffect(()=>{const client=supabase;if(!client||!vendor?.id)return;const channel=client.channel('vendor-orders-'+vendor.id).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'vendor_id=eq.'+vendor.id},()=>loadAll(session?.user?.id)).subscribe();return()=>{client.removeChannel(channel);};},[vendor?.id,session?.user?.id,loadAll]);
+ useEffect(()=>{
+  const client=supabase;
+  const uid=session?.user?.id;
+  if(!client||!vendor?.id||!uid)return;
+  let active=true;
+  let channel:any=null;
+  let retryTimer:any=null;
+  let pollTimer:any=null;
+  let retryAttempt=0;
+  const connect=()=>{
+   if(!active)return;
+   if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}
+   if(channel){client.removeChannel(channel);channel=null;}
+   const nextChannel=client.channel('vendor-orders-'+vendor.id)
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:'vendor_id=eq.'+vendor.id},()=>{
+     if(active)loadAll(uid).catch((e:any)=>console.warn('Vendor order refresh failed:',e.message));
+    });
+   channel=nextChannel;
+   nextChannel.subscribe((status:any)=>{
+    if(!active||channel!==nextChannel)return;
+    if(status==='SUBSCRIBED'){retryAttempt=0;if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}return;}
+    if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
+     if(retryTimer)clearTimeout(retryTimer);
+     const delay=Math.min(30000,1000*Math.pow(2,Math.min(retryAttempt,5)));
+     retryAttempt+=1;
+     retryTimer=setTimeout(()=>{
+      retryTimer=null;
+      if(!active||channel!==nextChannel)return;
+      client.removeChannel(nextChannel);
+      channel=null;
+      connect();
+     },delay);
+    }
+   });
+  };
+  const refreshWhenActive=()=>{
+   if(AppState.currentState!=='active')return;
+   loadAll(uid).catch((e:any)=>console.warn('Vendor foreground refresh failed:',e.message));
+   connect();
+  };
+  connect();
+  // Reconcile missed events after mobile data changes, sleep or app suspension.
+  pollTimer=setInterval(()=>{
+   if(AppState.currentState==='active'){
+    loadAll(uid).catch((e:any)=>console.warn('Vendor polling refresh failed:',e.message));
+   }
+  },45000);
+  const appStateSubscription=AppState.addEventListener('change',(state)=>{
+   if(state==='active')refreshWhenActive();
+  });
+  return()=>{
+   active=false;
+   if(retryTimer)clearTimeout(retryTimer);
+   if(pollTimer)clearInterval(pollTimer);
+   appStateSubscription.remove();
+   if(channel)client.removeChannel(channel);
+   channel=null;
+  };
+ },[vendor?.id,session?.user?.id,loadAll]);
  const signIn=async()=>{if(!supabase)return;setBusy(true);setError('');try{const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(data.session){try{await loadAll(data.session.user.id);}catch(e:any){await supabase.auth.signOut();throw e;}}}catch(e:any){setError(e.message||'Could not sign in.');}finally{setBusy(false);}};
  const signUp=async()=>{if(!supabase)return;if(fullName.trim().length<2||storeName.trim().length<2||phone.trim().length<7||address.trim().length<5||password.length<8){setError('Enter your name, store name, phone, full address and a password of at least 8 characters.');return;}setBusy(true);setError('');try{const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{role:'vendor',name:fullName.trim(),phone:phone.trim(),store_name:storeName.trim(),address:address.trim()}}});if(error)throw error;if(data.session){await loadAll(data.session.user.id);Alert.alert('Vendor account created','Your store has been created but will remain closed until you are ready to accept orders.');}else{Alert.alert('Check your email','Confirm your email address, then sign in to manage your vendor account.');setAuthMode('login');}}catch(e:any){setError(e.message||'Could not create your vendor account.');}finally{setBusy(false);}};
  const signOut=async()=>{await supabase?.auth.signOut();setVendor(null);setSession(null);setTab('Home');};
@@ -108,7 +166,57 @@ export default function App(){
 }
 function Chip({title,active,onPress}:any){return <Pressable onPress={onPress} style={[styles.chip,active&&styles.chipActive]}><Text style={[styles.chipText,active&&{color:'#fff'}]}>{title}</Text></Pressable>}
 function Empty({title,text}:any){return <View style={styles.empty}><Image source={photo(undefined,'Main meals')} style={styles.emptyImage}/><Text style={styles.h2}>{title}</Text><Text style={styles.muted}>{text}</Text></View>}
-function OrderCard({order,photo,next,change,money}:any){const lines=Array.isArray(order.items)?order.items:[];return <View style={styles.card}><View style={styles.rowBetween}><Text style={styles.h2}>Order #{order.order_number||String(order.id).slice(0,7)}</Text><Text style={styles.status}>{String(order.status).replace(/_/g,' ')}</Text></View><Text style={styles.body}>{order.customer_name||'Customer'} · {order.customer_phone||'No phone'}</Text><Text style={styles.muted}>{new Date(order.created_at).toLocaleString('en-NG')}</Text>{lines.slice(0,3).map((it:any,i:number)=><View key={i} style={styles.orderLine}><Image source={photo(it.image_url,it.category||'Main meals')} style={styles.orderPhoto}/><Text style={styles.body}>{it.quantity||1} × {it.name||it.title||'Item'}</Text></View>)}<View style={styles.rowBetween}><Text style={styles.muted}>Order total</Text><Text style={styles.price}>{money(order.total)}</Text></View>{next&&<Pressable onPress={()=>change(order,next.status)} style={styles.button}><Text style={styles.buttonText}>{next.label}</Text></Pressable>}</View>}
+function OrderCard({order,photo,next,change,money}:any){
+ const lines=Array.isArray(order?.items)?order.items:[];
+ const foodSubtotal=Number(order?.total||0);
+ const deliveryFee=Number(order?.delivery_fee||0);
+ const discount=Number(order?.discount_amount||0);
+ const customerTotal=Math.max(0,foodSubtotal-discount+deliveryFee);
+ const vendorNet=order?.vendor_net!==null&&order?.vendor_net!==undefined
+  ? Number(order.vendor_net)
+  : Math.max(0,foodSubtotal-Number(order?.commission_amount||0));
+ const address=String(order?.delivery_address||'').trim();
+ const notes=String(order?.notes||'').trim();
+ return <View style={styles.card}>
+  <View style={styles.rowBetween}>
+   <Text style={styles.h2}>Order #{order.order_number||String(order.id).slice(0,7)}</Text>
+   <Text style={styles.status}>{String(order.status||'new').replace(/_/g,' ')}</Text>
+  </View>
+  <Text style={styles.body}>{order.customer_name||'Customer'} · {order.customer_phone||'No phone'}</Text>
+  <Text style={styles.muted}>{order.created_at?new Date(order.created_at).toLocaleString('en-NG'):'Time unavailable'}</Text>
+  {order.scheduled_for&&<Text style={styles.small}>Scheduled: {new Date(order.scheduled_for).toLocaleString('en-NG')}</Text>}
+  {!!address&&<View style={{marginTop:10}}><Text style={styles.label}>Customer drop-off</Text><Text style={styles.body}>{address}</Text></View>}
+  {!!notes&&<View style={{marginTop:10}}><Text style={styles.label}>Order instructions</Text><Text style={styles.body}>{notes}</Text></View>}
+  {lines.length>0&&<View style={{marginTop:10}}>
+   <Text style={styles.label}>Items ({lines.length})</Text>
+   {lines.map((it:any,i:number)=>{
+    const quantity=Number(it.quantity||it.qty||1);
+    const name=it.name||it.title||it.item_name||'Item';
+    const modifierValue=it.options??it.modifiers??it.addons??it.selected_options;
+    const modifierText=Array.isArray(modifierValue)
+     ? modifierValue.map((x:any)=>typeof x==='string'?x:(x?.name||x?.option_name||JSON.stringify(x))).join(', ')
+     : typeof modifierValue==='string'?modifierValue:modifierValue&&typeof modifierValue==='object'?JSON.stringify(modifierValue):'';
+    const itemNote=String(it.note||it.notes||it.special_instructions||'').trim();
+    return <View key={String(it.id||it.menu_item_id||i)} style={{paddingVertical:8,borderBottomWidth:i===lines.length-1?0:1,borderColor:LINE}}>
+     <View style={styles.rowBetween}>
+      <Text style={[styles.body,{flex:1,fontWeight:'700'}]}>{quantity} × {name}</Text>
+      <Text style={styles.body}>{money(Number(it.line_total??(Number(it.price||it.unit_price||0)*quantity)))}</Text>
+     </View>
+     {!!modifierText&&<Text style={styles.muted}>Options: {modifierText.slice(0,300)}</Text>}
+     {!!itemNote&&<Text style={styles.muted}>Item note: {itemNote.slice(0,300)}</Text>}
+    </View>;
+   })}
+  </View>}
+  <View style={{marginTop:10,paddingTop:10,borderTopWidth:1,borderColor:LINE,gap:6}}>
+   <View style={styles.rowBetween}><Text style={styles.muted}>Food subtotal</Text><Text style={styles.body}>{money(foodSubtotal)}</Text></View>
+   <View style={styles.rowBetween}><Text style={styles.muted}>Delivery fee</Text><Text style={styles.body}>{money(deliveryFee)}</Text></View>
+   {discount>0&&<View style={styles.rowBetween}><Text style={styles.muted}>Customer discount</Text><Text style={styles.body}>−{money(discount)}</Text></View>}
+   <View style={styles.rowBetween}><Text style={styles.body}>Customer total</Text><Text style={styles.price}>{money(customerTotal)}</Text></View>
+   <View style={styles.rowBetween}><Text style={styles.muted}>Estimated vendor earnings</Text><Text style={styles.price}>{money(vendorNet)}</Text></View>
+  </View>
+  {next&&<Pressable onPress={()=>change(order,next.status)} style={styles.button}><Text style={styles.buttonText}>{next.label}</Text></Pressable>}
+ </View>;
+}
 const styles=StyleSheet.create({app:{flex:1,backgroundColor:BG},center:{flex:1,alignItems:'center',justifyContent:'center',gap:12,backgroundColor:BG},login:{flex:1,backgroundColor:BG,justifyContent:'center',padding:22},brandMark:{width:58,height:58,borderRadius:18,backgroundColor:GREEN,alignItems:'center',justifyContent:'center',marginBottom:14},brand:{fontSize:25,fontWeight:'900',color:INK,letterSpacing:1},subtitle:{fontSize:14,color:MUTED,marginTop:6,marginBottom:22},header:{height:76,backgroundColor:'#fff',borderBottomWidth:1,borderColor:LINE,paddingHorizontal:18,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},eyebrow:{fontSize:10,fontWeight:'900',color:GREEN,letterSpacing:1.4},headerTitle:{fontSize:22,fontWeight:'900',color:INK,marginTop:2},headerAvatar:{width:42,height:42,borderRadius:14,backgroundColor:BG},card:{backgroundColor:'#fff',borderRadius:16,padding:16,marginBottom:14,borderWidth:1,borderColor:'#EDF1EE'},h2:{fontSize:17,fontWeight:'800',color:INK},muted:{fontSize:12,color:MUTED,marginTop:4,lineHeight:18},small:{fontSize:12,color:GREEN,fontWeight:'700'},body:{fontSize:13,color:INK},label:{fontSize:12,fontWeight:'700',color:INK,marginBottom:6},input:{height:48,borderWidth:1,borderColor:LINE,borderRadius:12,paddingHorizontal:13,color:INK,backgroundColor:'#fff',marginBottom:4},button:{height:48,borderRadius:13,backgroundColor:GREEN,alignItems:'center',justifyContent:'center',marginTop:12,paddingHorizontal:14},outline:{backgroundColor:'#fff',borderWidth:1.5,borderColor:GREEN},buttonText:{color:'#fff',fontWeight:'800',fontSize:14},error:{color:'#B42318',fontSize:12,marginVertical:8},storeRow:{flexDirection:'row',alignItems:'center',gap:12},storePhoto:{width:64,height:64,borderRadius:16,backgroundColor:BG},statGrid:{flexDirection:'row',flexWrap:'wrap',gap:8,marginVertical:2},stat:{flexGrow:1,minWidth:'30%',padding:12},statValue:{fontSize:19,fontWeight:'900',color:INK,marginTop:7},sectionTitle:{fontSize:17,fontWeight:'900',color:INK,marginTop:10,marginBottom:10},chips:{flexDirection:'row',flexWrap:'wrap',gap:7,marginVertical:10},chip:{paddingHorizontal:13,paddingVertical:9,borderRadius:999,borderWidth:1,borderColor:LINE,backgroundColor:'#fff'},chipActive:{backgroundColor:GREEN,borderColor:GREEN},chipText:{fontSize:12,fontWeight:'700',color:MUTED},rowBetween:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},link:{color:GREEN,fontSize:13,fontWeight:'800'},menuCard:{backgroundColor:'#fff',borderRadius:16,padding:10,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:LINE},menuPhoto:{width:64,height:64,borderRadius:12,backgroundColor:BG},itemName:{fontSize:14,fontWeight:'800',color:INK},price:{fontSize:14,fontWeight:'900',color:GREEN,marginTop:4},tiny:{fontSize:10,color:MUTED,marginTop:3},profileHead:{flexDirection:'row',alignItems:'center',gap:14,marginBottom:16},profilePhoto:{width:82,height:82,borderRadius:20,backgroundColor:BG},walletAmount:{fontSize:28,fontWeight:'900',color:INK,marginTop:8,marginBottom:10},transaction:{paddingVertical:10,borderBottomWidth:1,borderColor:LINE,flexDirection:'row',justifyContent:'space-between'},nav:{height:68,backgroundColor:'#fff',borderTopWidth:1,borderColor:LINE,flexDirection:'row',justifyContent:'space-around',alignItems:'center',paddingBottom:4},navItem:{flex:1,alignItems:'center',justifyContent:'center',gap:2,minHeight:56},navText:{fontSize:11,fontWeight:'700'},empty:{alignItems:'center',padding:20,backgroundColor:'#fff',borderRadius:16,marginTop:6},emptyImage:{width:'100%',height:135,borderRadius:14,marginBottom:14},status:{fontSize:10,fontWeight:'800',color:GREEN,backgroundColor:'#E8F7F0',paddingHorizontal:9,paddingVertical:6,borderRadius:20,textTransform:'capitalize'},orderLine:{flexDirection:'row',alignItems:'center',gap:9,marginTop:10},orderPhoto:{width:42,height:42,borderRadius:10,backgroundColor:BG},profilePhotoPlaceholder:{backgroundColor:GREEN},modalHeader:{height:60,backgroundColor:'#fff',paddingHorizontal:16,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:LINE},preview:{width:'100%',height:200,borderRadius:16,backgroundColor:'#E9F0EC',marginBottom:10}});
 function Card({children,style}:any){return <View style={[styles.card,style]}>{children}</View>;}
 function Button({title,onPress,outline=false,disabled=false}:any){return <Pressable disabled={disabled} onPress={onPress} style={[styles.button,outline&&styles.outline,disabled&&{opacity:.55}]}><Text style={[styles.buttonText,outline&&{color:GREEN}]}>{title}</Text></Pressable>;}
