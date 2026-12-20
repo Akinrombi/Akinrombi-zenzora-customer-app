@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Alert,ActivityIndicator,Image,KeyboardAvoidingView,Linking,Modal,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Switch,Text,TextInput,View,Vibration} from 'react-native';
+import {Alert,ActivityIndicator,AppState,Image,KeyboardAvoidingView,Linking,Modal,Platform,Pressable,RefreshControl,ScrollView,StyleSheet,Switch,Text,TextInput,View,Vibration} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {Ionicons} from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -42,7 +42,68 @@ export default function App(){
   return()=>{mounted=false;sub.subscription.unsubscribe();};
  },[load]);
  useEffect(()=>{const client=supabase;if(!client||!chatVisible||!chatId)return;const refresh=async()=>{const {data}=await client.from('customer_rider_chat_messages').select('*').eq('conversation_id',chatId).order('created_at',{ascending:true}).limit(100);CHATMS(data||[]);};void refresh();const channel=client.channel('rider-chat-'+chatId).on('postgres_changes',{event:'INSERT',schema:'public',table:'customer_rider_chat_messages',filter:'conversation_id=eq.'+chatId},()=>void refresh()).subscribe();return()=>{void client.removeChannel(channel);};},[chatVisible,chatId]);
- useEffect(()=>{if(!supabase||!rider?.id)return;const ch=supabase.channel('rider-orders-'+rider.id).on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>load(session?.user?.id)).on('postgres_changes',{event:'*',schema:'public',table:'ride_requests'},()=>load(session?.user?.id)).subscribe();return()=>{supabase?.removeChannel(ch);};},[rider?.id,session?.user?.id,load]);
+ useEffect(()=>{
+  const client=supabase;
+  const uid=session?.user?.id;
+  const riderId=rider?.id;
+  if(!client||!uid||!riderId||rider?.approval_status!=='approved')return;
+  let active=true;
+  let channel:any=null;
+  let retryTimer:any=null;
+  let pollTimer:any=null;
+  let retryAttempt=0;
+  const connect=()=>{
+   if(!active)return;
+   if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}
+   if(channel){client.removeChannel(channel);channel=null;}
+   const nextChannel=client.channel('rider-orders-'+riderId)
+    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{
+     if(active)load(uid).catch((e:any)=>console.warn('Rider order refresh failed:',e.message));
+    })
+    .on('postgres_changes',{event:'*',schema:'public',table:'ride_requests'},()=>{
+     if(active)load(uid).catch((e:any)=>console.warn('Rider trip refresh failed:',e.message));
+    });
+   channel=nextChannel;
+   nextChannel.subscribe((status:any)=>{
+    if(!active||channel!==nextChannel)return;
+    if(status==='SUBSCRIBED'){retryAttempt=0;if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}return;}
+    if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
+     if(retryTimer)clearTimeout(retryTimer);
+     const delay=Math.min(30000,1000*Math.pow(2,Math.min(retryAttempt,5)));
+     retryAttempt+=1;
+     retryTimer=setTimeout(()=>{
+      retryTimer=null;
+      if(!active||channel!==nextChannel)return;
+      client.removeChannel(nextChannel);
+      channel=null;
+      connect();
+     },delay);
+    }
+   });
+  };
+  const refreshOnForeground=()=>{
+   if(AppState.currentState!=='active')return;
+   load(uid).catch((e:any)=>console.warn('Rider foreground refresh failed:',e.message));
+   connect();
+  };
+  connect();
+  pollTimer=setInterval(()=>{
+   if(AppState.currentState==='active'){
+    load(uid).catch((e:any)=>console.warn('Rider polling refresh failed:',e.message));
+   }
+  },45000);
+  const appStateSubscription=AppState.addEventListener('change',state=>{
+   if(state==='active')refreshOnForeground();
+  });
+  return()=>{
+   active=false;
+   if(retryTimer)clearTimeout(retryTimer);
+   if(pollTimer)clearInterval(pollTimer);
+   appStateSubscription.remove();
+   if(channel)client.removeChannel(channel);
+   channel=null;
+  };
+ },[rider?.id,rider?.approval_status,session?.user?.id,load]);
  const refresh=async()=>{RF(true);try{await load(session?.user?.id);}catch(e:any){Alert.alert('Refresh failed',e.message);}finally{RF(false);}};
  const signIn=async()=>{if(!supabase)return;B(true);ER('');try{const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(error)throw error;if(data.session)await load(data.session.user.id);}catch(e:any){ER(e.message);}finally{B(false);}};
  const openChat=async(type:'order'|'ride',id:string)=>{CHATTYPE(type);CHATID(id);CHATV(true);CHATMS([]);};
