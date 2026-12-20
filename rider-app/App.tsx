@@ -81,8 +81,11 @@ export default function App(){
   try{
    const {error:pError}=await supabase.from('profiles').update({name:name.trim(),phone:phone.trim()}).eq('id',session.user.id);
    if(pError)throw pError;
-   const {error:rError}=await supabase.from('riders').update({date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),vehicle_number:plate.trim(),terms_accepted_at:termsAccepted?new Date().toISOString():null,terms_version:termsAccepted?'ZENZORA-RIDER-2026-01':null}).eq('id',rider.id).eq('user_id',session.user.id);
+   const {error:rError}=await supabase.from('riders').update({date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),terms_accepted_at:termsAccepted?new Date().toISOString():null,terms_version:termsAccepted?'ZENZORA-RIDER-2026-01':null}).eq('id',rider.id).eq('user_id',session.user.id);
    if(rError)throw rError;
+   const {data:vehicleResult,error:vehicleError}=await supabase.rpc('rider_update_vehicle_details',{p_vehicle_type:vehicle,p_vehicle_number:plate.trim()});
+   if(vehicleError)throw vehicleError;
+   if(!vehicleResult?.success)throw new Error(vehicleResult?.message||'Vehicle details could not be saved.');
    const {error:bError}=await supabase.from('rider_payout_details').upsert({rider_id:rider.id,bank_name:bankName.trim(),account_name:accountName.trim(),account_number:accountNumber.trim()},{onConflict:'rider_id'});
    if(bError)throw bError;
    P({...profile,name:name.trim(),phone:phone.trim()});R({...rider,date_of_birth:dob,residential_address:homeAddress.trim(),emergency_contact_name:emergencyName.trim(),emergency_contact_phone:emergencyPhone.trim(),vehicle_number:plate.trim(),terms_accepted_at:termsAccepted?new Date().toISOString():null,terms_version:termsAccepted?'ZENZORA-RIDER-2026-01':null});
