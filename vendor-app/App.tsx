@@ -167,6 +167,8 @@ export default function App(){
 function Chip({title,active,onPress}:any){return <Pressable onPress={onPress} style={[styles.chip,active&&styles.chipActive]}><Text style={[styles.chipText,active&&{color:'#fff'}]}>{title}</Text></Pressable>}
 function Empty({title,text}:any){return <View style={styles.empty}><Image source={photo(undefined,'Main meals')} style={styles.emptyImage}/><Text style={styles.h2}>{title}</Text><Text style={styles.muted}>{text}</Text></View>}
 function OrderCard({order,photo,next,change,money,commissionRate:vendorCommissionRate}:any){
+ const [pickupCode,setPickupCode]=useState('');
+ const [pickupCodeBusy,setPickupCodeBusy]=useState(false);
  const lines=Array.isArray(order?.items)?order.items:[];
  const foodSubtotal=Number(order?.total||0);
  const deliveryFee=Number(order?.delivery_fee||0);
@@ -180,6 +182,19 @@ function OrderCard({order,photo,next,change,money,commissionRate:vendorCommissio
   : Math.max(0,foodSubtotal-commission);
  const address=String(order?.delivery_address||'').trim();
  const notes=String(order?.notes||'').trim();
+ const canShowHandoverCode=!!order?.rider_id&&['rider_accepted','arrived_pickup','accepted','arrived_at_vendor'].includes(String(order?.status));
+ const showHandoverCode=async()=>{
+  if(!supabase||pickupCodeBusy)return;
+  setPickupCodeBusy(true);
+  try{
+   const {data,error}=await supabase.rpc('vendor_get_order_pickup_code',{p_order_id:order.id});
+   if(error)throw error;
+   const code=String(data||'').trim();
+   if(!/^[0-9]{6}$/.test(code))throw new Error('The rider handover code is unavailable. Refresh the order and try again.');
+   setPickupCode(code);
+  }catch(e:any){Alert.alert('Could not show handover code',e.message||'Please try again.');}
+  finally{setPickupCodeBusy(false);}
+ };
  return <View style={styles.card}>
   <View style={styles.rowBetween}>
    <Text style={styles.h2}>Order #{order.order_number||String(order.id).slice(0,7)}</Text>
@@ -218,6 +233,14 @@ function OrderCard({order,photo,next,change,money,commissionRate:vendorCommissio
    <View style={styles.rowBetween}><Text style={styles.muted}>Platform commission {order?.vendor_net==null?'(estimated)':''}</Text><Text style={styles.body}>{money(commission)}</Text></View>
    <View style={styles.rowBetween}><Text style={styles.muted}>Vendor earnings {order?.vendor_net==null?'(estimated)':''}</Text><Text style={styles.price}>{money(vendorNet)}</Text></View>
   </View>
+  {canShowHandoverCode&&<View style={{marginTop:12,padding:12,backgroundColor:'#EAF8F0',borderRadius:12}}>
+   <Text style={{fontWeight:'900',color:'#08783E'}}>Rider handover</Text>
+   <Text style={{fontSize:12,color:'#42634F',marginTop:3}}>Show the six-digit code to the rider. The rider must enter it before leaving with the order.</Text>
+   <Pressable onPress={showHandoverCode} disabled={pickupCodeBusy} style={[styles.button,{marginTop:8,backgroundColor:'#08783E'}]}>
+    <Text style={styles.buttonText}>{pickupCodeBusy?'Generating…':'Show 6-digit handover code'}</Text>
+   </Pressable>
+   {!!pickupCode&&<Text style={{fontSize:28,fontWeight:'950',letterSpacing:8,color:'#08783E',textAlign:'center',paddingVertical:10}}>{pickupCode}</Text>}
+  </View>}
   {next&&<Pressable onPress={()=>change(order,next.status)} style={styles.button}><Text style={styles.buttonText}>{next.label}</Text></Pressable>}
  </View>;
 }
